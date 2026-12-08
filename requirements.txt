@@ -1,3 +1,10 @@
+# Backend
+fastapi
+uvicorn
+pydantic-settings
+langgraph
+httpx
+
 # Computer Vision and Deep Learning
 torch==2.15.0
 torchvision==0.29.2
@@ -10,5 +17,6 @@ PyMuPDF==2.2
 Pillow
 numpy
 
-pytest
+# Data validation and testing
 pydantic>=2,<3
+pytest

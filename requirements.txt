@@ -4,6 +4,7 @@ uvicorn
 pydantic-settings
 langgraph
 httpx
+python-multipart
 
 # Computer Vision and Deep Learning
 torch==2.15.0
@@ -20,3 +21,4 @@ numpy
 # Data validation and testing
 pydantic>=2,<3
 pytest
+pytesseract

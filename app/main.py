@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api.routes import patients
+from app.api.routes import documents, patients, xray
 from app.config import settings
 from app.database.db import init_db
 
@@ -15,7 +15,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.app_name, debug=settings.debug, lifespan=lifespan)
 
+app.include_router(documents.router)
 app.include_router(patients.router)
+app.include_router(xray.router)
 
 
 @app.get("/health", tags=["health"])

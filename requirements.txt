@@ -21,3 +21,4 @@ numpy
 # Data validation and testing
 pydantic>=2,<3
 pytest
+pytesseract

@@ -92,3 +92,16 @@ def test_document_agent_all_failures(monkeypatch):
     assert result.status == AgentStatus.FAILED
     assert result.result["total_documents"] == 0
     assert result.error is not None
+
+def test_document_agent_with_corrupt_pdf(tmp_path):
+    corrupt_pdf = tmp_path / "corrupt.pdf"
+    corrupt_pdf.write_bytes(b"This is not a valid PDF")
+
+    result = document_agent.run_document_agent(
+        [str(corrupt_pdf)]
+    )
+
+    assert result.status == AgentStatus.FAILED
+    assert result.result["total_documents"] == 0
+    assert len(result.result["failed_documents"]) == 1
+    assert "corrupt.pdf" in result.error

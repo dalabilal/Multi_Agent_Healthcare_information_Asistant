@@ -8,6 +8,17 @@ from app.cv.preprocessing import preprocess_xray
 from shared.schemas import XRayResult, XRayLabelScore
 
 
+XRAY_LIMITATIONS = [
+    "Model scores are not confirmed medical diagnoses.",
+    "Model scores are not calibrated clinical probabilities.",
+    "A high score does not confirm a disease, and a low score does not rule one out.",
+    "This model is intended for chest X-ray images only.",
+    "Prediction quality may be affected by image quality and acquisition conditions.",
+    "Results must be interpreted by a qualified healthcare professional.",
+    "This model does not replace clinical examination or professional medical judgment.",
+]
+
+
 def predict_xray(image_path: str) -> XRayResult:
     """Run chest X-ray inference and return a structured result."""
 
@@ -32,8 +43,5 @@ def predict_xray(image_path: str) -> XRayResult:
         model_name="DenseNet121",
         model_version="densenet121-res224-all",
         labels=labels,
-        limitations=[
-            "Model scores are not confirmed medical diagnoses.",
-            "This model is intended for chest X-ray images only."
-        ]
+        limitations=XRAY_LIMITATIONS.copy()
     )

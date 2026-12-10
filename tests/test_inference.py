@@ -51,4 +51,23 @@ def test_prediction_status_and_limitations():
 
     assert results.status.value == "completed"
     assert results.predicted_label is None
-    assert len(results.limitations) > 0
+
+    assert any(
+        "not confirmed medical diagnoses" in item
+        for item in results.limitations
+    )
+
+    assert any(
+        "not calibrated clinical probabilities" in item
+        for item in results.limitations
+    )
+
+    assert any(
+        "low score does not rule one out" in item
+        for item in results.limitations
+    )
+
+    assert any(
+        "qualified healthcare professional" in item
+        for item in results.limitations
+    )

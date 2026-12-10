@@ -76,6 +76,14 @@ def test_extract_pdf_rejects_non_pdf_file(tmp_path):
         extract_pdf(str(file_path))
 
 
+def test_extract_pdf_rejects_corrupt_pdf(tmp_path):
+    pdf_path = tmp_path / "corrupt.pdf"
+    pdf_path.write_bytes(b"This is not a valid PDF")
+
+    with pytest.raises(pymupdf.FileDataError):
+        extract_pdf(str(pdf_path))
+
+
 # Document upload API tests
 
 def test_upload_pdf_successfully(client):
@@ -197,4 +205,4 @@ def test_extract_pdf_uses_ocr_for_scanned_pages(tmp_path):
     assert len(result.pages) == 1
     assert result.pages[0].page_number == 1
     assert "OCR TEST REPORT" in result.pages[0].text
-    assert "Hemoglobin" in result.pages[0].text    
+    assert "Hemoglobin" in result.pages[0].text

@@ -5,6 +5,14 @@ from app.agents.document_agent import run_document_agent
 from app.workflows.state import WorkflowState
 from shared.schemas import AgentOutput, AgentStatus
 
+from app.workflows.nodes import (
+    drug_interaction_agent_node,
+    medical_knowledge_agent_node,
+    patient_history_agent_node,
+    route_after_supervisor,
+    supervisor_node,
+    xray_agent_node,
+)
 
 def document_agent_node(state: WorkflowState) -> dict:
     document_paths = state.get("document_paths", [])
@@ -41,10 +49,24 @@ def document_agent_node(state: WorkflowState) -> dict:
 def build_workflow():
     workflow = StateGraph(WorkflowState)
 
-    workflow.add_node("document_agent", document_agent_node)
+    agent_nodes = {
+        "xray_agent": xray_agent_node,
+        "document_agent": document_agent_node,
+        "patient_history_agent": patient_history_agent_node,
+        "medical_knowledge_agent": medical_knowledge_agent_node,
+        "drug_interaction_agent": drug_interaction_agent_node,
+    }
 
-    workflow.add_edge(START, "document_agent")
-    workflow.add_edge("document_agent", END)
+    workflow.add_node("supervisor", supervisor_node)
+    for name, node in agent_nodes.items():
+        workflow.add_node(name, node)
+
+    workflow.add_edge(START, "supervisor")
+    workflow.add_conditional_edges(
+        "supervisor", route_after_supervisor, [*agent_nodes, END]
+    )
+    for name in agent_nodes:
+        workflow.add_edge(name, END)
 
     return workflow.compile()
 

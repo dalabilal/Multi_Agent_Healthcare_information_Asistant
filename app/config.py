@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     api_port: int = 8000
     database_path: str = "data/app.db"
     openai_api_key: str = ""
+    chroma_path: str = "data/chroma"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
 
 
 settings = Settings()

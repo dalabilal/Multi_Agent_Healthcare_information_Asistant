@@ -85,6 +85,7 @@ class DocumentResult(SchemaBase):
     filename: str
     extracted_text: str = ""
     pages: list[PageContent] = Field(default_factory=list)
+    patient_id: ExtractedField | None = None
     medications: list[ExtractedField] = Field(default_factory=list)
     conditions: list[ExtractedField] = Field(default_factory=list)
     lab_values: list[LabResult] = Field(default_factory=list)

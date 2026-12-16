@@ -70,6 +70,31 @@ def extract_labeled_values(
     return results
 
 
+def extract_patient_id(
+    document: DocumentResult,
+) -> ExtractedField | None:
+    """Extract the patient ID and preserve its source page."""
+
+    pattern = re.compile(
+        r"^\s*Patient\s+(?:ID|Identifier)\s*[:#]\s*"
+        r"([A-Za-z0-9][A-Za-z0-9_-]*)\s*$",
+        re.IGNORECASE,
+    )
+
+    for page in document.pages:
+        for line in page.text.splitlines():
+            match = pattern.match(line)
+
+            if match:
+                return ExtractedField(
+                    value=match.group(1),
+                    source_page=page.page_number,
+                    confidence=0.95,
+                )
+
+    return None
+
+
 def extract_medications(
     document: DocumentResult,
 ) -> list[ExtractedField]:
@@ -247,6 +272,7 @@ def extract_medical_information(
 ) -> DocumentResult:
     """Extract and normalize medical information from a PDF result."""
 
+    patient_id = extract_patient_id(document)
     medications = extract_medications(document)
     conditions = extract_conditions(document)
     lab_values = extract_lab_values(document)
@@ -264,6 +290,7 @@ def extract_medical_information(
 
     return document.model_copy(
         update={
+            "patient_id": patient_id,
             "medications": medications,
             "conditions": conditions,
             "lab_values": lab_values,

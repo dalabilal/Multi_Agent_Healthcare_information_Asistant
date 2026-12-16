@@ -1,0 +1,46 @@
+{
+  "drugs": [
+    {"name": "warfarin", "rxcui": "11289", "aliases": ["coumadin", "jantoven"]},
+    {"name": "aspirin", "rxcui": "1191", "aliases": ["acetylsalicylic acid", "asa"]},
+    {"name": "ibuprofen", "rxcui": "5640", "aliases": ["advil", "motrin"]},
+    {"name": "lisinopril", "rxcui": "29046", "aliases": ["zestril", "prinivil"]}
+  ],
+  "interactions": [
+    {
+      "id": "warfarin__aspirin",
+      "drug_a": "warfarin",
+      "drug_b": "aspirin",
+      "severity": "major",
+      "description": "Taking these together can increase the risk of bleeding.",
+      "source_name": "MedlinePlus",
+      "source_url": "https://medlineplus.gov/druginfo/meds/a682277.html"
+    },
+    {
+      "id": "warfarin__ibuprofen",
+      "drug_a": "warfarin",
+      "drug_b": "ibuprofen",
+      "severity": "major",
+      "description": "Ibuprofen and other NSAIDs can increase the risk of bleeding in people taking warfarin.",
+      "source_name": "MedlinePlus",
+      "source_url": "https://medlineplus.gov/druginfo/meds/a682277.html"
+    },
+    {
+      "id": "lisinopril__ibuprofen",
+      "drug_a": "lisinopril",
+      "drug_b": "ibuprofen",
+      "severity": "moderate",
+      "description": "Ibuprofen and other NSAIDs can reduce the blood-pressure-lowering effect of lisinopril and may increase the risk of kidney problems.",
+      "source_name": "MedlinePlus",
+      "source_url": "https://medlineplus.gov/druginfo/meds/a692051.html"
+    },
+    {
+      "id": "aspirin__ibuprofen",
+      "drug_a": "aspirin",
+      "drug_b": "ibuprofen",
+      "severity": "moderate",
+      "description": "Ibuprofen can interfere with the antiplatelet effect of low-dose aspirin, and taking both may increase the risk of stomach bleeding.",
+      "source_name": "MedlinePlus",
+      "source_url": "https://medlineplus.gov/druginfo/meds/a682159.html"
+    }
+  ]
+}

@@ -7,6 +7,7 @@ from shared.schemas import AgentOutput, AgentStatus
 
 from app.workflows.nodes import (
     drug_interaction_agent_node,
+    evidence_agent_node,
     medical_knowledge_agent_node,
     patient_history_agent_node,
     route_after_supervisor,
@@ -61,13 +62,17 @@ def build_workflow():
     for name, node in agent_nodes.items():
         workflow.add_node(name, node)
 
+    # The evidence agent waits until every selected agent has finished.
+    workflow.add_node("evidence_agent", evidence_agent_node, defer=True)
+
     workflow.add_edge(START, "supervisor")
     workflow.add_conditional_edges(
         "supervisor", route_after_supervisor, [*agent_nodes, END]
     )
     for name in agent_nodes:
         if name != "document_agent":
-            workflow.add_edge(name, END)
+            workflow.add_edge(name, "evidence_agent")
+    workflow.add_edge("evidence_agent", END)
 
     # Patient history merges the profile with the extracted document data.
     workflow.add_edge("document_agent", "patient_history_agent")

@@ -83,3 +83,9 @@ def drug_interaction_agent_node(state: WorkflowState) -> dict[str, Any]:
     from app.agents.drug_interaction_agent import run_drug_interaction_agent
 
     return agent_update(run_drug_interaction_agent(state["medications"]))
+
+
+def evidence_agent_node(state: WorkflowState) -> dict[str, Any]:
+    from app.agents.evidence_agent import run_evidence_agent
+
+    return agent_update(run_evidence_agent(state.get("agent_results", {})))

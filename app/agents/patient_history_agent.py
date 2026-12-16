@@ -1,3 +1,4 @@
+
 import time
 from typing import Any
 
@@ -13,11 +14,15 @@ from shared.schemas import (
 )
 
 # Document fields merged into the patient profile, by profile field name.
-_TEXT_FIELDS = {"medications": "medications", "conditions": "medical_conditions"}
+_TEXT_FIELDS = {
+    "medications": "medications",
+    "conditions": "medical_conditions",
+}
 
 
 def _add_unique(items: list[str], value: str) -> None:
     """Append a value unless it is already present (case-insensitive)."""
+
     if value.strip().lower() not in {item.lower() for item in items}:
         items.append(value.strip())
 
@@ -28,6 +33,7 @@ def run_patient_history_agent(
     patient_id: str | None = None,
 ) -> AgentOutput:
     """Merge the supplied patient profile with data extracted from documents."""
+
     start_time = time.perf_counter()
 
     try:
@@ -45,15 +51,53 @@ def run_patient_history_agent(
         )
 
     merged = profile.model_copy(deep=True)
+    if patient_id:
+        merged.patient_id = patient_id
+
     sources: list[SourceReference] = []
     uncertain_items: list[dict[str, Any]] = []
 
     for document in documents or []:
         document_id = document["document_id"]
 
+        extracted_id = document.get("patient_id")
+        extracted_id_value = (
+            extracted_id.get("value")
+            if isinstance(extracted_id, dict)
+            else None
+        )
+
+        # Use the document ID only when no known patient ID is available.
+        if extracted_id_value:
+            if merged.patient_id.lower() == "unknown":
+                merged.patient_id = extracted_id_value
+
+            # Never merge information from a different identified patient.
+            elif merged.patient_id.lower() != extracted_id_value.lower():
+                uncertain_items.append(
+                    {
+                        "field": "patient_id",
+                        "value": extracted_id_value,
+                        "document_id": document_id,
+                        "page_number": extracted_id.get("source_page"),
+                        "reason": "Patient ID does not match the active patient profile.",
+                    }
+                )
+                continue
+
+            sources.append(
+                SourceReference(
+                    source_type=SourceType.DOCUMENT,
+                    source_id=document_id,
+                    page_number=extracted_id.get("source_page"),
+                    excerpt=f"Patient ID: {extracted_id_value}",
+                )
+            )
+
         for document_field, profile_field in _TEXT_FIELDS.items():
             for item in document.get(document_field, []):
                 _add_unique(getattr(merged, profile_field), item["value"])
+
                 sources.append(
                     SourceReference(
                         source_type=SourceType.DOCUMENT,
@@ -62,6 +106,7 @@ def run_patient_history_agent(
                         excerpt=item["value"],
                     )
                 )
+
                 if item.get("is_uncertain"):
                     uncertain_items.append(
                         {
@@ -72,13 +117,18 @@ def run_patient_history_agent(
                         }
                     )
 
-        known_labs = {(lab.name.lower(), lab.value) for lab in merged.lab_results}
+        known_labs = {
+            (lab.name.lower(), lab.value)
+            for lab in merged.lab_results
+        }
 
         for lab_data in document.get("lab_values", []):
             lab = LabResult.model_validate(lab_data)
+
             if (lab.name.lower(), lab.value) not in known_labs:
                 merged.lab_results.append(lab)
                 known_labs.add((lab.name.lower(), lab.value))
+
                 sources.append(
                     SourceReference(
                         source_type=SourceType.DOCUMENT,

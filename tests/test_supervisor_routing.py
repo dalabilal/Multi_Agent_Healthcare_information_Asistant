@@ -47,7 +47,7 @@ def test_complete_input_runs_every_agent(fake_agents):
 
     result = graph.app_workflow.invoke(state)
 
-    assert set(result["completed_agents"]) == ALL_AGENTS
+    assert set(result["completed_agents"]) == ALL_AGENTS | {"evidence_agent"}
     assert result["skipped_agents"] == []
     assert result["failed_agents"] == []
 

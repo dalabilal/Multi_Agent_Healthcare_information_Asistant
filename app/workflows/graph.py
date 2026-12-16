@@ -66,7 +66,11 @@ def build_workflow():
         "supervisor", route_after_supervisor, [*agent_nodes, END]
     )
     for name in agent_nodes:
-        workflow.add_edge(name, END)
+        if name != "document_agent":
+            workflow.add_edge(name, END)
+
+    # Patient history merges the profile with the extracted document data.
+    workflow.add_edge("document_agent", "patient_history_agent")
 
     return workflow.compile()
 

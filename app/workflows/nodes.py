@@ -1,4 +1,3 @@
-from collections.abc import Callable
 from typing import Any
 
 from langgraph.graph import END
@@ -54,24 +53,6 @@ def xray_agent_node(state: WorkflowState) -> dict[str, Any]:
     return agent_update(run_xray_agent(state["xray_image_path"]))
 
 
-def make_placeholder_node(
-    agent_name: str,
-) -> Callable[[WorkflowState], dict[str, Any]]:
-    """Create a temporary node for an agent that is not implemented yet."""
-
-    def placeholder_node(state: WorkflowState) -> dict[str, Any]:
-        return agent_update(
-            AgentOutput(
-                agent_name=agent_name,
-                status=AgentStatus.COMPLETED,
-                result={"placeholder": True},
-            )
-        )
-
-    placeholder_node.__name__ = f"{agent_name}_node"
-    return placeholder_node
-
-
 def patient_history_agent_node(state: WorkflowState) -> dict[str, Any]:
     from app.agents.patient_history_agent import run_patient_history_agent
 
@@ -98,4 +79,7 @@ def medical_knowledge_agent_node(state: WorkflowState) -> dict[str, Any]:
     return agent_update(run_medical_knowledge_agent(state["question"]))
 
 
-drug_interaction_agent_node = make_placeholder_node("drug_interaction_agent")
+def drug_interaction_agent_node(state: WorkflowState) -> dict[str, Any]:
+    from app.agents.drug_interaction_agent import run_drug_interaction_agent
+
+    return agent_update(run_drug_interaction_agent(state["medications"]))

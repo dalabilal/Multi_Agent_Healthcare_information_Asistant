@@ -28,7 +28,10 @@ def test_workflow_document_agent_success(monkeypatch):
     assert "document_agent" in result["completed_agents"]
     assert "document_agent" not in result["skipped_agents"]
     assert result["failed_agents"] == []
-    assert result["agent_results"]["document_agent"].status == AgentStatus.COMPLETED
+    assert (
+        result["agent_results"]["document_agent"].status
+        == AgentStatus.COMPLETED
+    )
 
 
 def test_workflow_skips_agent_without_documents():
@@ -42,7 +45,10 @@ def test_workflow_skips_agent_without_documents():
     assert "document_agent" not in result["completed_agents"]
     assert "document_agent" in result["skipped_agents"]
     assert result["failed_agents"] == []
-    assert result["agent_results"]["document_agent"].status == AgentStatus.SKIPPED
+    assert (
+        result["agent_results"]["document_agent"].status
+        == AgentStatus.SKIPPED
+    )
 
 
 def test_workflow_document_agent_failure(monkeypatch):
@@ -70,4 +76,7 @@ def test_workflow_document_agent_failure(monkeypatch):
     assert "document_agent" not in result["completed_agents"]
     assert "document_agent" not in result["skipped_agents"]
     assert result["failed_agents"] == ["document_agent"]
-    assert result["agent_results"]["document_agent"].status == AgentStatus.FAILED
+    assert (
+        result["agent_results"]["document_agent"].status
+        == AgentStatus.FAILED
+    )

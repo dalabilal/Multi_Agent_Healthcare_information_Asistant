@@ -3,6 +3,7 @@ fastapi
 uvicorn
 pydantic-settings
 langgraph
+langchain-openrouter
 httpx
 python-multipart
 

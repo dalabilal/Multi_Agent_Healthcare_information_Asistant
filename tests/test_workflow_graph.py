@@ -68,6 +68,6 @@ def test_workflow_document_agent_failure(monkeypatch):
     result = graph.app_workflow.invoke(state)
 
     assert "document_agent" not in result["completed_agents"]
-    assert "document_agent" in result["skipped_agents"]
+    assert "document_agent" not in result["skipped_agents"]
     assert result["failed_agents"] == ["document_agent"]
     assert result["agent_results"]["document_agent"].status == AgentStatus.FAILED

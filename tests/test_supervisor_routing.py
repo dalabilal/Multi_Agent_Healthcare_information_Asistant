@@ -3,6 +3,7 @@ import types
 
 import pytest
 
+from app.rag import retriever
 from app.workflows import graph
 from app.workflows.state import initial_state
 from shared.schemas import AgentOutput, AgentStatus
@@ -31,6 +32,7 @@ def fake_agents(monkeypatch):
     fake_module = types.SimpleNamespace(run_xray_agent=fake_xray)
     monkeypatch.setitem(sys.modules, "app.agents.xray_agent", fake_module)
     monkeypatch.setattr(graph, "run_document_agent", fake_document)
+    monkeypatch.setattr(retriever, "retrieve_passages", lambda query, k=3: [])
 
 
 def test_complete_input_runs_every_agent(fake_agents):

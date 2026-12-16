@@ -39,6 +39,11 @@ def route_after_supervisor(state: WorkflowState) -> list[str]:
     """Conditional routing: only run agents that have their input."""
     to_run, _ = plan_agents(state)
 
+    # With documents, the patient history agent runs after the document agent
+    # (see graph.py) so it can merge the extracted data.
+    if "document_agent" in to_run:
+        to_run = [name for name in to_run if name != "patient_history_agent"]
+
     return to_run or [END]
 
 
@@ -67,6 +72,30 @@ def make_placeholder_node(
     return placeholder_node
 
 
-patient_history_agent_node = make_placeholder_node("patient_history_agent")
-medical_knowledge_agent_node = make_placeholder_node("medical_knowledge_agent")
+def patient_history_agent_node(state: WorkflowState) -> dict[str, Any]:
+    from app.agents.patient_history_agent import run_patient_history_agent
+
+    document_output = state.get("agent_results", {}).get("document_agent")
+    documents = (
+        document_output.result.get("documents", [])
+        if document_output and document_output.result
+        else []
+    )
+
+    return agent_update(
+        run_patient_history_agent(
+            state.get("patient_profile"),
+            documents,
+            patient_id=state.get("patient_id"),
+        )
+    )
+
+
+def medical_knowledge_agent_node(state: WorkflowState) -> dict[str, Any]:
+    # Import here so the vector store is only loaded when the agent runs.
+    from app.agents.medical_knowledge_agent import run_medical_knowledge_agent
+
+    return agent_update(run_medical_knowledge_agent(state["question"]))
+
+
 drug_interaction_agent_node = make_placeholder_node("drug_interaction_agent")

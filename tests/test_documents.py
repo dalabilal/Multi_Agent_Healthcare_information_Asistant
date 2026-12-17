@@ -1,16 +1,31 @@
 
+import re
+
 import pytest
 import pymupdf
 
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.main import app
 from app.documents.pdf_extractor import extract_pdf
 from app.documents.text_cleaner import clean_text
+from app.services.file_store import resolve_upload
 
 
 @pytest.fixture
-def client():
+def client(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        settings,
+        "database_path",
+        str(tmp_path / "test.db"),
+    )
+    monkeypatch.setattr(
+        settings,
+        "upload_dir",
+        str(tmp_path / "uploads"),
+    )
+
     with TestClient(app) as test_client:
         yield test_client
 
@@ -87,12 +102,14 @@ def test_extract_pdf_rejects_corrupt_pdf(tmp_path):
 # Document upload API tests
 
 def test_upload_pdf_successfully(client):
+    pdf_bytes = create_sample_pdf()
+
     response = client.post(
         "/documents/upload",
         files={
             "file": (
                 "sample.pdf",
-                create_sample_pdf(),
+                pdf_bytes,
                 "application/pdf",
             )
         },
@@ -107,6 +124,19 @@ def test_upload_pdf_successfully(client):
     assert data["pages"][0]["page_number"] == 1
     assert data["pages"][1]["page_number"] == 2
     assert "Hemoglobin" in data["extracted_text"]
+
+    document_id = data["document_id"]
+
+    assert re.fullmatch(r"[0-9a-f]{32}", document_id)
+
+    saved_path = resolve_upload(
+        document_id,
+        {".pdf"},
+    )
+
+    assert saved_path is not None
+    assert saved_path.exists()
+    assert saved_path.read_bytes() == pdf_bytes
 
 
 def test_upload_rejects_non_pdf_file(client):

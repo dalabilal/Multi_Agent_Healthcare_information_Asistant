@@ -6,7 +6,7 @@ test("renders the HealthSync dashboard", () => {
   render(<App />);
 
   expect(
-    screen.getByRole("heading", { name: /Health Sync/i })
+    screen.getByRole("heading", { name: /Health\s*Sync/i })
   ).toBeInTheDocument();
 
   expect(
@@ -14,7 +14,7 @@ test("renders the HealthSync dashboard", () => {
   ).toBeInTheDocument();
 
   expect(
-    screen.getByRole("button", { name: /Submit Information/i })
+    screen.getByRole("button", { name: /Run Analysis/i })
   ).toBeInTheDocument();
 });
 
@@ -22,14 +22,14 @@ test("renders patient input fields", () => {
   render(<App />);
 
   expect(
-    screen.getByLabelText("Patient ID *")
+    screen.getByRole("textbox", { name: /Existing Patient ID/i })
   ).toBeInTheDocument();
 
   expect(
-    screen.getByLabelText("Age")
+    screen.getByRole("spinbutton", { name: /^Age$/i })
   ).toBeInTheDocument();
 
   expect(
-    screen.getByLabelText("Current Medications")
+    screen.getByRole("combobox", { name: /^Sex$/i })
   ).toBeInTheDocument();
 });

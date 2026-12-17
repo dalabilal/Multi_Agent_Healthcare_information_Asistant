@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS runs (
     updated_at TEXT NOT NULL,
     FOREIGN KEY (patient_id) REFERENCES patients (patient_id)
 );
+
+CREATE TABLE IF NOT EXISTS reports (
+    report_id   TEXT PRIMARY KEY,
+    run_id      TEXT NOT NULL,
+    patient_id  TEXT,
+    report_json TEXT NOT NULL,
+    created_at  TEXT NOT NULL,
+    FOREIGN KEY (run_id) REFERENCES runs (run_id)
+);
 """
 
 

@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     database_path: str = "data/app.db"
+    upload_dir: str = "data/uploads"
+
+    # Origins allowed to call the API from the browser (React dashboard)
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
 
     # Existing OpenAI configuration
     openai_api_key: str = ""

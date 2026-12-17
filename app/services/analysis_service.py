@@ -114,16 +114,25 @@ def get_report(report_id: str) -> FinalReport | None:
 # ---------- running the workflow ----------
 
 
+def _redact(value: Any, paths: list[Path]) -> Any:
+    """Replace server file paths in every text value with the file ID."""
+    if isinstance(value, str):
+        for path in paths:
+            value = value.replace(str(path), path.stem)
+            value = value.replace(path.as_posix(), path.stem)
+        return value
+    if isinstance(value, list):
+        return [_redact(item, paths) for item in value]
+    if isinstance(value, dict):
+        return {key: _redact(item, paths) for key, item in value.items()}
+    return value
+
+
 def _hide_paths(output: AgentOutput, paths: list[Path]) -> AgentOutput:
-    """Replace server file paths in an error message with the file ID."""
-    if not output.error:
-        return output
-
-    error = output.error
-    for path in paths:
-        error = error.replace(str(path), path.stem)
-
-    return output.model_copy(update={"error": error})
+    """Remove server file paths from an agent output before it is reported."""
+    return AgentOutput.model_validate(
+        _redact(output.model_dump(mode="json"), paths)
+    )
 
 
 def build_report(

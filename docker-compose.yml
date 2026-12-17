@@ -1,0 +1,20 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      # Database, uploads and the knowledge base index.
+      - app-data:/app/data
+      # Downloaded models are kept between restarts.
+      - model-cache:/root/.cache
+      - xray-weights:/root/.torchxrayvision
+    restart: unless-stopped
+
+volumes:
+  app-data:
+  model-cache:
+  xray-weights:

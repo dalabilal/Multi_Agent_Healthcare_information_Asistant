@@ -1,0 +1,49 @@
+.welcome-section {
+  margin-bottom: 38px;
+}
+
+.welcome-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--teal-dark);
+  background: var(--mint);
+  padding: 8px 13px;
+  border-radius: 30px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin-bottom: 19px;
+}
+
+.welcome-section h2 {
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(30px, 5vw, 43px);
+  line-height: 1.2;
+  letter-spacing: -1.8px;
+  color: var(--navy);
+  margin-bottom: 15px;
+}
+
+.welcome-section h2 span {
+  color: var(--teal);
+}
+
+.welcome-section > p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.9;
+  max-width: 580px;
+}
+
+.welcome-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #4a8d7d;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 18px;
+}
+
+/* Form sections */

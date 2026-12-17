@@ -1,19 +1,14 @@
-
-import { useState } from "react";
-import {
-  Activity,
-  ArrowRight,
-  FileImage,
-  FileText,
-  HeartPulse,
-  Pill,
-  ShieldCheck,
-  Stethoscope,
-  UserRound,
-  UploadCloud,
-  X,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Stethoscope } from "lucide-react";
+import Header from "./components/Header/Header";
+import Welcome from "./components/Welcome/Welcome";
+import PatientForm from "./components/PatientForm/PatientForm";
+import AnalysisProgress from "./components/AnalysisProgress/AnalysisProgress";
+import ReportDisplay from "./components/Report/ReportDisplay";
 import "./App.css";
+
+const API_URL =
+  process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
 
 function App() {
   const [patient, setPatient] = useState({
@@ -25,8 +20,17 @@ function App() {
 
   const [xrayFile, setXrayFile] = useState(null);
   const [pdfFile, setPdfFile] = useState(null);
+
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [runId, setRunId] = useState(null);
+  const [analysisStatus, setAnalysisStatus] = useState(null);
+
+  const [report, setReport] = useState(null);
+  const [reportError, setReportError] = useState("");
+  const [isLoadingReport, setIsLoadingReport] = useState(false);
 
   const handlePatientChange = (event) => {
     const { name, value } = event.target;
@@ -61,6 +65,13 @@ function App() {
       return;
     }
 
+    if (file.size > 10 * 1024 * 1024) {
+      setMessage("File size must not exceed 10 MB.");
+      setMessageType("error");
+      event.target.value = "";
+      return;
+    }
+
     if (isXray) {
       setXrayFile(file);
     } else {
@@ -80,14 +91,87 @@ function App() {
     setMessage("");
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
+  const formatFileSize = (size) => {
+    return (size / (1024 * 1024)).toFixed(2) + " MB";
+  };
 
-    if (!patient.patientId.trim()) {
-      setMessage("Please enter the Patient ID.");
-      setMessageType("error");
-      return;
+  const getErrorMessage = async (response) => {
+    try {
+      const data = await response.json();
+
+      if (typeof data.detail === "string") {
+        return data.detail;
+      }
+
+      return JSON.stringify(data.detail || data);
+    } catch {
+      return `Request failed with status ${response.status}`;
     }
+  };
+
+  const uploadFile = async (file, endpoint) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+      method: "POST",
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response));
+    }
+
+    return response.json();
+  };
+
+  const getOrCreatePatient = async () => {
+    const enteredPatientId = patient.patientId.trim();
+
+    if (enteredPatientId) {
+      const response = await fetch(
+        `${API_URL}/patients/${encodeURIComponent(enteredPatientId)}`
+      );
+
+      if (!response.ok) {
+        throw new Error(
+          response.status === 404
+            ? "Patient ID was not found. Leave it empty to create a new patient."
+            : await getErrorMessage(response)
+        );
+      }
+
+      return response.json();
+    }
+
+    const medications = patient.medications
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const payload = {
+      age: patient.age ? Number(patient.age) : null,
+      sex: patient.sex || null,
+      medications,
+    };
+
+    const response = await fetch(`${API_URL}/patients`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      throw new Error(await getErrorMessage(response));
+    }
+
+    return response.json();
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
 
     if (!xrayFile && !pdfFile) {
       setMessage("Please upload an X-ray image or a medical PDF.");
@@ -95,296 +179,254 @@ function App() {
       return;
     }
 
-    const submission = {
-      patient: {
-        ...patient,
-        age: patient.age ? Number(patient.age) : null,
-      },
-      xrayFile: xrayFile?.name || null,
-      pdfFile: pdfFile?.name || null,
-    };
+    if (
+      patient.age &&
+      (Number(patient.age) < 0 || Number(patient.age) > 130)
+    ) {
+      setMessage("Please enter a valid age between 0 and 130.");
+      setMessageType("error");
+      return;
+    }
 
-    console.log("Patient submission:", submission);
+    setIsSubmitting(true);
+    setMessage("");
+    setRunId(null);
+    setAnalysisStatus(null);
+    setReport(null);
+    setReportError("");
+    setIsLoadingReport(false);
 
-    setMessage("Patient information submitted successfully!");
-    setMessageType("success");
+    try {
+      setMessage("Preparing patient information...");
+      setMessageType("success");
+
+      const patientData = await getOrCreatePatient();
+
+      let xrayId = null;
+
+      if (xrayFile) {
+        setMessage("Uploading X-ray image...");
+
+        const xrayData = await uploadFile(
+          xrayFile,
+          "/xray/upload"
+        );
+
+        xrayId = xrayData.xray_id;
+      }
+
+      const documentIds = [];
+
+      if (pdfFile) {
+        setMessage("Uploading medical document...");
+
+        const documentData = await uploadFile(
+          pdfFile,
+          "/documents/upload"
+        );
+
+        documentIds.push(documentData.document_id);
+      }
+
+      setMessage("Starting medical analysis...");
+
+      const medications = patient.medications
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      const analysisPayload = {
+        patient_id: patientData.patient_id,
+        xray_id: xrayId,
+        document_ids: documentIds,
+        medications,
+      };
+
+      const response = await fetch(`${API_URL}/analysis/run`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(analysisPayload),
+      });
+
+      if (!response.ok) {
+        throw new Error(await getErrorMessage(response));
+      }
+
+      const analysisData = await response.json();
+
+      setRunId(analysisData.run_id);
+
+      setAnalysisStatus({
+        status: analysisData.status,
+        patient_id: patientData.patient_id,
+        completed_agents: [],
+        skipped_agents: [],
+        failed_agents: [],
+      });
+
+      setMessage(
+        `Analysis started successfully! Patient ID: ${patientData.patient_id}`
+      );
+      setMessageType("success");
+    } catch (error) {
+      setMessage(error.message || "Something went wrong.");
+      setMessageType("error");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const formatFileSize = (size) => {
-    return (size / (1024 * 1024)).toFixed(2) + " MB";
+  // Poll workflow status and retrieve the final report when completed.
+  useEffect(() => {
+    if (!runId) return;
+
+    let cancelled = false;
+    let timeoutId;
+
+    const checkStatus = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/analysis/${runId}/status`
+        );
+
+        if (!response.ok) {
+          throw new Error(await getErrorMessage(response));
+        }
+
+        const data = await response.json();
+
+        if (cancelled) return;
+
+        setAnalysisStatus(data);
+
+        if (data.status === "completed") {
+          setMessage("Analysis completed successfully!");
+          setMessageType("success");
+
+          if (data.report_id) {
+            setIsLoadingReport(true);
+            setReportError("");
+
+            try {
+              const reportResponse = await fetch(
+                `${API_URL}/reports/${encodeURIComponent(data.report_id)}`
+              );
+
+              if (!reportResponse.ok) {
+                throw new Error(
+                  await getErrorMessage(reportResponse)
+                );
+              }
+
+              const reportData = await reportResponse.json();
+
+              if (!cancelled) {
+                setReport(reportData);
+              }
+            } catch (error) {
+              if (!cancelled) {
+                setReportError(
+                  error.message || "Unable to load the report."
+                );
+              }
+            } finally {
+              if (!cancelled) {
+                setIsLoadingReport(false);
+              }
+            }
+          } else {
+            setReportError(
+              "The workflow completed without returning a report ID."
+            );
+          }
+
+          return;
+        }
+
+        if (data.status === "failed") {
+          setMessage(data.error || "The analysis failed.");
+          setMessageType("error");
+          return;
+        }
+
+        timeoutId = setTimeout(checkStatus, 2000);
+      } catch (error) {
+        if (cancelled) return;
+
+        setMessage(
+          `Unable to check analysis status: ${error.message}`
+        );
+        setMessageType("error");
+
+        timeoutId = setTimeout(checkStatus, 4000);
+      }
+    };
+
+    checkStatus();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timeoutId);
+    };
+  }, [runId]);
+
+  const formatLabel = (value) => {
+    return String(value || "")
+      .replaceAll("_", " ")
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  };
+
+  const formatScore = (score) => {
+    if (typeof score !== "number") return "Not available";
+    return `${(score * 100).toFixed(1)}%`;
+  };
+
+  const formatDate = (value) => {
+    if (!value) return "Not available";
+
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) return value;
+
+    return date.toLocaleString();
   };
 
   return (
     <div className="dashboard">
-      <header className="dashboard-header">
-        <div className="brand">
-          <div className="brand-icon">
-            <HeartPulse size={25} />
-          </div>
-
-          <div>
-            <h1>Health<span>Sync</span></h1>
-            <p>Multi-Agent Healthcare Assistant</p>
-          </div>
-        </div>
-
-        <div className="status">
-          <span className="status-dot"></span>
-          System Ready
-        </div>
-      </header>
-
+      <Header />
       <main className="dashboard-main">
-        <section className="welcome-section">
-          <div className="welcome-tag">
-            <Activity size={14} />
-            SMART MEDICAL ASSISTANCE
-          </div>
-
-          <h2>
-            Better insights.
-            <br />
-            <span>Better healthcare.</span>
-          </h2>
-
-          <p>
-            Bring patient information and medical documents together.
-            Our multi-agent system helps organize medical data into
-            a structured report.
-          </p>
-
-          <div className="welcome-note">
-            <ShieldCheck size={17} />
-            Secure medical information processing
-          </div>
-        </section>
-
-        <form onSubmit={handleSubmit}>
-          <section className="form-section">
-            <div className="section-heading">
-              <div className="section-icon patient-icon">
-                <UserRound size={20} />
-              </div>
-
-              <div>
-                <span className="section-number">01 / PATIENT DETAILS</span>
-                <h3>Patient Information</h3>
-                <p>Start by providing basic patient details.</p>
-              </div>
-            </div>
-
-            <div className="form-grid">
-              <div className="form-group">
-                <label htmlFor="patientId">Patient ID *</label>
-                <input
-                  id="patientId"
-                  type="text"
-                  name="patientId"
-                  placeholder="Enter patient ID"
-                  value={patient.patientId}
-                  onChange={handlePatientChange}
-                  required
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="age">Age</label>
-                <input
-                  id="age"
-                  type="number"
-                  name="age"
-                  placeholder="Enter age"
-                  min="0"
-                  max="120"
-                  value={patient.age}
-                  onChange={handlePatientChange}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="sex">Sex</label>
-                <select
-                  id="sex"
-                  name="sex"
-                  value={patient.sex}
-                  onChange={handlePatientChange}
-                >
-                  <option value="">Select sex</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="medications">
-                  <Pill size={14} />
-                  Current Medications
-                </label>
-                <input
-                  id="medications"
-                  type="text"
-                  name="medications"
-                  placeholder="e.g. Aspirin, Metformin"
-                  value={patient.medications}
-                  onChange={handlePatientChange}
-                />
-              </div>
-            </div>
-          </section>
-
-          <section className="form-section">
-            <div className="section-heading">
-              <div className="section-icon documents-icon">
-                <FileText size={20} />
-              </div>
-
-              <div>
-                <span className="section-number">02 / MEDICAL FILES</span>
-                <h3>Upload Medical Documents</h3>
-                <p>
-                  Add an X-ray image or an existing medical report.
-                </p>
-              </div>
-            </div>
-
-            <div className="upload-grid">
-              <div className="upload-card">
-                <div className="upload-card-top">
-                  <div className="upload-icon xray-upload-icon">
-                    <FileImage size={23} />
-                  </div>
-                  <span className="file-type">IMAGE</span>
-                </div>
-
-                <h4>Chest X-ray</h4>
-                <p>Upload a chest X-ray image for analysis.</p>
-
-                <label
-                  htmlFor="xray-upload"
-                  className="upload-action"
-                >
-                  <UploadCloud size={17} />
-                  Choose image
-                </label>
-
-                <input
-                  id="xray-upload"
-                  className="hidden-file-input"
-                  type="file"
-                  accept=".png,.jpg,.jpeg,image/png,image/jpeg"
-                  onChange={(event) =>
-                    handleFileChange(event, "xray")
-                  }
-                />
-
-                {xrayFile && (
-                  <div className="selected-file">
-                    <FileImage size={17} />
-                    <div>
-                      <strong>{xrayFile.name}</strong>
-                      <small>{formatFileSize(xrayFile.size)}</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="remove-file"
-                      onClick={() => removeFile("xray")}
-                      aria-label="Remove X-ray file"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                )}
-
-                <span className="file-hint">PNG or JPG</span>
-              </div>
-
-              <div className="upload-card">
-                <div className="upload-card-top">
-                  <div className="upload-icon pdf-upload-icon">
-                    <FileText size={23} />
-                  </div>
-                  <span className="file-type">DOCUMENT</span>
-                </div>
-
-                <h4>Medical PDF Report</h4>
-                <p>Upload an existing medical report.</p>
-
-                <label
-                  htmlFor="pdf-upload"
-                  className="upload-action"
-                >
-                  <UploadCloud size={17} />
-                  Choose PDF
-                </label>
-
-                <input
-                  id="pdf-upload"
-                  className="hidden-file-input"
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={(event) =>
-                    handleFileChange(event, "pdf")
-                  }
-                />
-
-                {pdfFile && (
-                  <div className="selected-file">
-                    <FileText size={17} />
-                    <div>
-                      <strong>{pdfFile.name}</strong>
-                      <small>{formatFileSize(pdfFile.size)}</small>
-                    </div>
-                    <button
-                      type="button"
-                      className="remove-file"
-                      onClick={() => removeFile("pdf")}
-                      aria-label="Remove PDF file"
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
-                )}
-
-                <span className="file-hint">PDF documents only</span>
-              </div>
-            </div>
-          </section>
-
-          <div className="form-footer">
-            <div className="privacy-note">
-              <ShieldCheck size={17} />
-              <span>Your files are not uploaded yet.</span>
-            </div>
-
-            <button type="submit" className="submit-button">
-              Submit Information
-              <ArrowRight size={18} />
-            </button>
-          </div>
-
-          {message && (
-            <div
-              className={`form-message ${messageType}`}
-              role="status"
-            >
-              {message}
-            </div>
-          )}
-        </form>
-
+        <Welcome />
+        <PatientForm
+          patient={patient}
+          onPatientChange={handlePatientChange}
+          xrayFile={xrayFile}
+          pdfFile={pdfFile}
+          onFileChange={handleFileChange}
+          onRemoveFile={removeFile}
+          formatFileSize={formatFileSize}
+          isSubmitting={isSubmitting}
+          message={message}
+          messageType={messageType}
+          onSubmit={handleSubmit}
+        />
+        <AnalysisProgress analysisStatus={analysisStatus} runId={runId} />
+        <ReportDisplay
+          analysisStatus={analysisStatus}
+          report={report}
+          reportError={reportError}
+          isLoadingReport={isLoadingReport}
+          formatDate={formatDate}
+          formatLabel={formatLabel}
+          formatScore={formatScore}
+        />
         <div className="medical-disclaimer">
           <Stethoscope size={17} />
-          <p>
-            For research and educational decision support only.
-            This system does not provide medical diagnoses.
-          </p>
+          <p>For research and educational decision support only. This system does not provide medical diagnoses.</p>
         </div>
       </main>
-
-      <footer>
-        <p>HealthSync © 2026 · Multi-Agent Healthcare Assistant</p>
-      </footer>
+      <footer><p>HealthSync © 2026 · Multi-Agent Healthcare Assistant</p></footer>
     </div>
   );
 }

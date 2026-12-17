@@ -1,0 +1,72 @@
+/* Analysis progress */
+
+.submit-button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.analysis-results {
+  margin-top: 25px;
+}
+
+.analysis-info {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 22px;
+  color: var(--text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.agent-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-top: 17px;
+  font-size: 11px;
+}
+
+.agent-list strong {
+  width: 100%;
+  color: var(--navy);
+  margin-bottom: 3px;
+}
+
+.agent-list span {
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #edf3f0;
+  color: var(--text);
+  text-transform: capitalize;
+}
+
+.agent-completed span {
+  background: #e6f5ec;
+  color: #277451;
+}
+
+.agent-skipped span {
+  background: #fff5e5;
+  color: #986b28;
+}
+
+.agent-failed span {
+  background: #fff0ed;
+  color: #b44e45;
+}
+
+
+/* Final medical report */
+

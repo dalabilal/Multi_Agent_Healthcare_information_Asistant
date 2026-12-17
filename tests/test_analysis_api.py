@@ -1,6 +1,9 @@
+
+import re
 import sys
 import types
 
+import pymupdf
 import pytest
 from fastapi.testclient import TestClient
 
@@ -12,6 +15,7 @@ from app.schemas.knowledge import RetrievedPassage
 from app.services.file_store import save_upload
 from app.workflows import graph
 from shared.schemas import AgentOutput, AgentStatus
+
 
 _PNEUMONIA = next(
     d for d in load_documents() if d.metadata["source_id"] == "pneumonia"
@@ -47,6 +51,23 @@ def fake_xray_result():
         "labels": [{"label": "Pneumonia", "score": 0.4}],
         "limitations": ["Model scores are not diagnoses."],
     }
+
+
+def create_sample_pdf():
+    """Create a valid PDF for upload integration tests."""
+
+    document = pymupdf.open()
+
+    page = document.new_page()
+    page.insert_text(
+        (72, 72),
+        "Patient Report\nMedications: Metformin 500mg",
+    )
+
+    pdf_bytes = document.tobytes()
+    document.close()
+
+    return pdf_bytes
 
 
 @pytest.fixture()
@@ -138,6 +159,96 @@ def test_run_with_uploaded_files_uses_ids_not_paths(client):
     assert {"xray_agent", "document_agent"} <= set(status["completed_agents"])
     assert settings.upload_dir not in response.text
     assert settings.upload_dir not in report_text
+
+
+def test_upload_files_then_run_full_workflow(client):
+    # Step 1: Upload a real PDF through the API.
+    pdf_response = client.post(
+        "/documents/upload",
+        files={
+            "file": (
+                "medical_report.pdf",
+                create_sample_pdf(),
+                "application/pdf",
+            )
+        },
+    )
+
+    assert pdf_response.status_code == 200
+
+    document_id = pdf_response.json()["document_id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", document_id)
+
+    # Step 2: Upload an X-ray image through the API.
+    image_bytes = b"\x89PNG\r\n\x1a\nfake-xray-content"
+
+    xray_response = client.post(
+        "/xray/upload",
+        files={
+            "file": (
+                "chest_xray.png",
+                image_bytes,
+                "image/png",
+            )
+        },
+    )
+
+    assert xray_response.status_code == 200
+
+    xray_id = xray_response.json()["xray_id"]
+    assert re.fullmatch(r"[0-9a-f]{32}", xray_id)
+
+    # Step 3: Verify that both files were stored.
+    from app.services.file_store import resolve_upload
+
+    document_path = resolve_upload(document_id, {".pdf"})
+    xray_path = resolve_upload(xray_id, {".png"})
+
+    assert document_path is not None
+    assert document_path.exists()
+    assert xray_path is not None
+    assert xray_path.exists()
+    assert xray_path.read_bytes() == image_bytes
+
+    # Step 4: Start the workflow using the returned IDs.
+    response = start_run(
+        client,
+        xray_id=xray_id,
+        document_ids=[document_id],
+        medications=["Metformin 500mg"],
+        question="Summarize the uploaded medical information.",
+    )
+
+    assert response.status_code == 202
+
+    run_id = response.json()["run_id"]
+
+    # Step 5: Check the final workflow status.
+    status_response = client.get(
+        f"/analysis/{run_id}/status"
+    )
+
+    assert status_response.status_code == 200
+
+    status = status_response.json()
+
+    assert status["status"] == "completed"
+    assert status["failed_agents"] == []
+    assert "xray_agent" in status["completed_agents"]
+    assert "document_agent" in status["completed_agents"]
+
+    # Step 6: Verify that the final report is available.
+    assert status["report_id"] is not None
+
+    report_response = client.get(
+        f"/reports/{status['report_id']}"
+    )
+
+    assert report_response.status_code == 200
+    assert report_response.json()["report_id"] == status["report_id"]
+
+    # Internal file paths must not leak into API responses.
+    assert settings.upload_dir not in report_response.text
 
 
 def test_agent_failure_gives_a_safe_partial_report_without_paths(

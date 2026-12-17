@@ -3,7 +3,9 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel
 
+from app.services.file_store import save_upload
 from shared.schemas import AgentOutput, AgentStatus
 
 
@@ -17,9 +19,13 @@ ALLOWED_CONTENT_TYPES = {
 }
 
 
-@router.post("/analyze", response_model=AgentOutput)
-def analyze_xray(file: UploadFile = File(...)) -> AgentOutput:
-    """Analyze an uploaded chest X-ray image."""
+class XRayUploadResponse(BaseModel):
+    xray_id: str
+    filename: str
+
+
+def read_xray_upload(file: UploadFile) -> tuple[bytes, str]:
+    """Validate an uploaded X-ray image and return its bytes and suffix."""
 
     if file.content_type not in ALLOWED_CONTENT_TYPES:
         raise HTTPException(
@@ -42,6 +48,30 @@ def analyze_xray(file: UploadFile = File(...)) -> AgentOutput:
         )
 
     suffix = ALLOWED_CONTENT_TYPES[file.content_type]
+
+    return image_bytes, suffix
+
+
+@router.post("/upload", response_model=XRayUploadResponse)
+def upload_xray(file: UploadFile = File(...)) -> XRayUploadResponse:
+    """Store an X-ray image and return its ID for workflow analysis."""
+
+    image_bytes, suffix = read_xray_upload(file)
+
+    xray_id = save_upload(image_bytes, suffix)
+
+    return XRayUploadResponse(
+        xray_id=xray_id,
+        filename=Path(file.filename or "xray" + suffix).name,
+    )
+
+
+@router.post("/analyze", response_model=AgentOutput)
+def analyze_xray(file: UploadFile = File(...)) -> AgentOutput:
+    """Analyze an uploaded chest X-ray image immediately."""
+
+    image_bytes, suffix = read_xray_upload(file)
+
     temp_path = None
 
     try:

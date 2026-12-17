@@ -1,12 +1,12 @@
 
 import tempfile
-import uuid
 from pathlib import Path
 
 import pymupdf
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
 from app.documents.pdf_extractor import extract_pdf
+from app.services.file_store import save_upload
 from shared.schemas import DocumentResult
 
 
@@ -17,7 +17,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 @router.post("/upload", response_model=DocumentResult)
 def upload_document(file: UploadFile = File(...)) -> DocumentResult:
-    """Upload a PDF and extract its text page by page."""
+    """Upload a PDF, store it, and extract its text page by page."""
 
     if not file.filename or Path(file.filename).suffix.lower() != ".pdf":
         raise HTTPException(
@@ -52,7 +52,6 @@ def upload_document(file: UploadFile = File(...)) -> DocumentResult:
         )
 
     temp_path = None
-    original_filename = Path(file.filename).name
 
     try:
         with tempfile.NamedTemporaryFile(
@@ -64,9 +63,11 @@ def upload_document(file: UploadFile = File(...)) -> DocumentResult:
 
         result = extract_pdf(str(temp_path))
 
-        # Keep the original filename instead of the temporary filename.
-        result.filename = original_filename
-        result.document_id = str(uuid.uuid4())
+        # Store the original PDF so the workflow can access it later.
+        document_id = save_upload(file_bytes, ".pdf")
+
+        result.filename = Path(file.filename).name
+        result.document_id = document_id
 
         return result
 

@@ -47,5 +47,5 @@ def skipped_output(agent_name: str) -> AgentOutput:
     return AgentOutput(
         agent_name=agent_name,
         status=AgentStatus.SKIPPED,
-        result={"reason": reason},
+        result={"reason": reason, "evaluation_status": "not_evaluated"},
     )

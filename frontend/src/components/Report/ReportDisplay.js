@@ -206,6 +206,7 @@ export default function ReportDisplay({
                     <div className="score-list">
                       {[...result.labels]
                         .sort((a, b) => b.score - a.score)
+                        .slice(0, 10)
                         .map((item) => (
                           <div className="score-row" key={item.label}>
                             <div className="score-label">
@@ -250,8 +251,8 @@ export default function ReportDisplay({
             )}
 
             <p className="score-note">
-              These values are model scores, not confirmed diagnoses
-              or calibrated clinical probabilities.
+              Showing the top 10 model scores. These values are model scores,
+              not confirmed diagnoses or calibrated clinical probabilities.
             </p>
           </div>
 

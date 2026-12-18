@@ -91,6 +91,37 @@ def get_run(run_id: str) -> dict[str, Any] | None:
         "updated_at": row["updated_at"],
     }
 
+def get_patient_runs(patient_id: str) -> list[dict[str, Any]]:
+    """Return all analysis runs belonging to a patient, newest first."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM runs "
+            "WHERE patient_id = ? "
+            "ORDER BY created_at DESC, run_id DESC",
+            (patient_id,),
+        ).fetchall()
+
+    runs = []
+
+    for row in rows:
+        details = json.loads(row["state_json"] or "{}")
+
+        runs.append(
+            {
+                "run_id": row["run_id"],
+                "patient_id": row["patient_id"],
+                "status": row["status"],
+                "report_id": details.get("report_id"),
+                "completed_agents": details.get("completed_agents", []),
+                "skipped_agents": details.get("skipped_agents", []),
+                "failed_agents": details.get("failed_agents", []),
+                "error": details.get("error"),
+                "created_at": row["created_at"],
+                "updated_at": row["updated_at"],
+            }
+        )
+
+    return runs
 
 def save_report(report: FinalReport, run_id: str) -> None:
     with get_connection() as conn:

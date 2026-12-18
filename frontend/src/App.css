@@ -128,3 +128,21 @@ footer {
     font-size: 21px;
   }
 }
+
+.back-to-patients-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  padding: 9px 0;
+  border: none;
+  background: transparent;
+  color: var(--teal-dark);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.back-to-patients-button:hover {
+  color: var(--navy);
+}

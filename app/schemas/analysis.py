@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from pydantic import Field, field_validator, model_validator
@@ -58,6 +59,7 @@ class ChatRequest(SchemaBase):
 
 class ChatResponse(SchemaBase):
     question: str
+    answer: str | None = None
     passages: list[RetrievedPassage] = Field(default_factory=list)
     sources: list[SourceReference] = Field(default_factory=list)
     patient_summary: str | None = None

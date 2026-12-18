@@ -1,14 +1,23 @@
+
 import { useEffect, useState } from "react";
 import { Stethoscope } from "lucide-react";
 import Header from "./components/Header/Header";
 import Welcome from "./components/Welcome/Welcome";
 import PatientForm from "./components/PatientForm/PatientForm";
 import AnalysisProgress from "./components/AnalysisProgress/AnalysisProgress";
+import MedicalQuestion from "./components/MedicalQuestion/MedicalQuestion";
 import ReportDisplay from "./components/Report/ReportDisplay";
 import "./App.css";
 
 const API_URL =
   process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+
+function parseList(value) {
+  return value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 function App() {
   const [patient, setPatient] = useState({
@@ -16,6 +25,9 @@ function App() {
     age: "",
     sex: "",
     medications: "",
+    medicalConditions: "",
+    allergies: "",
+    medicalHistory: "",
   });
 
   const [xrayFile, setXrayFile] = useState(null);
@@ -144,15 +156,13 @@ function App() {
       return response.json();
     }
 
-    const medications = patient.medications
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
-
     const payload = {
       age: patient.age ? Number(patient.age) : null,
       sex: patient.sex || null,
-      medications,
+      medications: parseList(patient.medications),
+      medical_conditions: parseList(patient.medicalConditions),
+      allergies: parseList(patient.allergies),
+      medical_history: parseList(patient.medicalHistory),
     };
 
     const response = await fetch(`${API_URL}/patients`, {
@@ -230,10 +240,7 @@ function App() {
 
       setMessage("Starting medical analysis...");
 
-      const medications = patient.medications
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
+      const medications = parseList(patient.medications);
 
       const analysisPayload = {
         patient_id: patientData.patient_id,
@@ -393,11 +400,19 @@ function App() {
     return date.toLocaleString();
   };
 
+  const activePatientId =
+    patient.patientId.trim() ||
+    analysisStatus?.patient_id ||
+    report?.patient_id ||
+    "";
+
   return (
     <div className="dashboard">
       <Header />
+
       <main className="dashboard-main">
         <Welcome />
+
         <PatientForm
           patient={patient}
           onPatientChange={handlePatientChange}
@@ -411,8 +426,19 @@ function App() {
           messageType={messageType}
           onSubmit={handleSubmit}
         />
-        <AnalysisProgress analysisStatus={analysisStatus} runId={runId} />
+
+        <AnalysisProgress
+          analysisStatus={analysisStatus}
+          runId={runId}
+        />
+
+        <MedicalQuestion
+          apiUrl={API_URL}
+          patientId={activePatientId}
+        />
+
         <ReportDisplay
+          apiUrl={API_URL}
           analysisStatus={analysisStatus}
           report={report}
           reportError={reportError}
@@ -421,12 +447,19 @@ function App() {
           formatLabel={formatLabel}
           formatScore={formatScore}
         />
+
         <div className="medical-disclaimer">
           <Stethoscope size={17} />
-          <p>For research and educational decision support only. This system does not provide medical diagnoses.</p>
+          <p>
+            For research and educational decision support only.
+            This system does not provide medical diagnoses.
+          </p>
         </div>
       </main>
-      <footer><p>HealthSync © 2026 · Multi-Agent Healthcare Assistant</p></footer>
+
+      <footer>
+        <p>HealthSync © 2026 · Multi-Agent Healthcare Assistant</p>
+      </footer>
     </div>
   );
 }

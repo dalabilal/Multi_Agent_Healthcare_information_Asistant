@@ -1,0 +1,254 @@
+
+.medical-question-section {
+  margin: 32px 0;
+  padding: 28px;
+  background: #ffffff;
+  border: 1px solid #e8e8e8;
+  border-radius: 16px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.035);
+}
+
+.medical-question-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.medical-question-icon {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #eb6137;
+  background: #fff0e9;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.medical-question-heading h2 {
+  margin: 0 0 5px;
+  font-size: 21px;
+  color: #242424;
+}
+
+.medical-question-heading p {
+  margin: 0;
+  color: #777;
+  font-size: 14px;
+}
+
+.medical-question-form label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+}
+
+.medical-question-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 95px;
+  padding: 14px;
+  border: 1px solid #dedede;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.medical-question-form textarea:focus {
+  border-color: #eb6137;
+}
+
+.medical-question-form textarea:disabled {
+  background: #f8f8f8;
+}
+
+.medical-question-form-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.medical-question-form-footer span {
+  color: #888;
+  font-size: 12px;
+}
+
+.medical-question-form-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border: none;
+  border-radius: 9px;
+  background: #eb6137;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.medical-question-form-footer button:hover:not(:disabled) {
+  background: #d94f27;
+}
+
+.medical-question-form-footer button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.medical-question-error,
+.medical-question-no-answer {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 9px;
+  background: #fff3f1;
+  color: #a53b2c;
+  font-size: 14px;
+}
+
+.medical-question-loading {
+  margin-top: 18px;
+  color: #777;
+  font-size: 14px;
+}
+
+.medical-question-result {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid #eee;
+}
+
+.medical-question-result > h3 {
+  margin: 0 0 14px;
+  color: #292929;
+  font-size: 18px;
+}
+
+.medical-question-answer {
+  padding: 18px;
+  border-radius: 10px;
+  background: #f8f8f8;
+  color: #333;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.medical-question-note {
+  margin: 12px 0 0;
+  color: #777;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.medical-question-sources {
+  margin-top: 26px;
+}
+
+.medical-question-sources h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 14px;
+  color: #333;
+  font-size: 16px;
+}
+
+.medical-source-card {
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid #eaeaea;
+  border-radius: 10px;
+}
+
+.medical-source-card h4 {
+  margin: 0 0 9px;
+  color: #333;
+  font-size: 14px;
+}
+
+.medical-source-card > p {
+  margin: 0;
+  color: #666;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.medical-source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 13px;
+  color: #888;
+  font-size: 12px;
+}
+
+.medical-source-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #eb6137;
+  text-decoration: none;
+}
+
+.medical-source-meta a:hover {
+  text-decoration: underline;
+}
+
+.medical-question-empty-sources {
+  color: #888;
+  font-size: 13px;
+}
+
+.medical-question-patient-context {
+  margin-top: 20px;
+  padding: 15px;
+  border-radius: 9px;
+  background: #f7f7f7;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.medical-question-patient-context p {
+  margin: 6px 0 0;
+}
+
+.medical-question-disclaimer {
+  margin: 20px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid #eee;
+  color: #888;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .medical-question-section {
+    padding: 19px;
+  }
+
+  .medical-question-heading h2 {
+    font-size: 18px;
+  }
+
+  .medical-question-form-footer {
+    align-items: flex-start;
+  }
+
+  .medical-question-form-footer button {
+    padding: 10px 13px;
+  }
+}

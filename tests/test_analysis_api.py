@@ -341,6 +341,66 @@ def test_chat_includes_patient_context(client):
     assert patient_id in response.json()["patient_summary"]
 
 
+def test_chat_passes_latest_patient_report_to_medical_qa(client, monkeypatch):
+    from app.api.routes import chat as chat_route
+
+    patient_id = create_patient(client)
+
+    # Create two completed reports through the real analysis workflow.
+    first_run = start_run(
+        client,
+        patient_id=patient_id,
+        medications=["Aspirin"],
+    )
+    assert first_run.status_code == 202
+
+    second_run = start_run(
+        client,
+        patient_id=patient_id,
+        medications=["Warfarin"],
+    )
+    assert second_run.status_code == 202
+
+    second_status = client.get(
+        f"/analysis/{second_run.json()['run_id']}/status"
+    ).json()
+
+    latest_report_id = second_status["report_id"]
+
+    captured = {}
+
+    def fake_generate_medical_answer(
+        question,
+        passages,
+        patient_context=None,
+        report_context=None,
+    ):
+        captured["question"] = question
+        captured["passages"] = passages
+        captured["patient_context"] = patient_context
+        captured["report_context"] = report_context
+        return "Test answer."
+
+    monkeypatch.setattr(
+        chat_route,
+        "generate_medical_answer",
+         fake_generate_medical_answer,
+    )
+
+    response = client.post(
+        "/chat",
+        json={
+            "question": "What is pneumonia?",
+            "patient_id": patient_id,
+        },
+    )
+
+    assert response.status_code == 200
+    assert captured["question"] == "What is pneumonia?"
+    assert patient_id in captured["patient_context"]
+    assert latest_report_id in captured["report_context"]
+    assert captured["passages"]
+
 def test_chat_drops_passages_that_fail_verification(client, monkeypatch):
     fake = PASSAGE.model_copy(update={"text": "Pneumonia is harmless."})
     monkeypatch.setattr(retriever, "retrieve_passages", lambda q, k=3: [fake])

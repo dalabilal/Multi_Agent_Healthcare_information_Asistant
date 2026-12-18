@@ -1,3 +1,4 @@
+
 import json
 import logging
 import uuid
@@ -54,7 +55,11 @@ def create_run(patient_id: str | None) -> str:
     return run_id
 
 
-def update_run(run_id: str, status: str, details: dict[str, Any] | None = None) -> None:
+def update_run(
+    run_id: str,
+    status: str,
+    details: dict[str, Any] | None = None,
+) -> None:
     with get_connection() as conn:
         conn.execute(
             "UPDATE runs SET status = ?, state_json = ?, updated_at = ? "
@@ -105,10 +110,60 @@ def save_report(report: FinalReport, run_id: str) -> None:
 def get_report(report_id: str) -> FinalReport | None:
     with get_connection() as conn:
         row = conn.execute(
-            "SELECT report_json FROM reports WHERE report_id = ?", (report_id,)
+            "SELECT report_json FROM reports WHERE report_id = ?",
+            (report_id,),
         ).fetchone()
 
     return FinalReport.model_validate_json(row["report_json"]) if row else None
+
+
+# ---------- report data protection ----------
+
+
+def _filter_documents_for_patient(
+    documents: list[dict[str, Any]],
+    patient: PatientProfile | None,
+) -> tuple[list[DocumentResult], int]:
+    """
+    Keep only documents whose extracted patient ID matches the active patient.
+
+    When no patient is selected, documents can be reported independently.
+    """
+    active_patient_id = (
+        patient.patient_id
+        if patient and patient.patient_id.lower() != "unknown"
+        else None
+    )
+
+    accepted: list[DocumentResult] = []
+    excluded_count = 0
+
+    for item in documents:
+        document = DocumentResult.model_validate(item)
+
+        if active_patient_id is None:
+            accepted.append(document)
+            continue
+
+        extracted_id = document.patient_id
+        document_patient_id = extracted_id.value if extracted_id else None
+
+        if (
+            document_patient_id
+            and document_patient_id.strip().lower()
+            == active_patient_id.strip().lower()
+        ):
+            accepted.append(document)
+        else:
+            excluded_count += 1
+            logger.warning(
+                "Excluding document %s from patient %s report: "
+                "missing or mismatched Patient ID.",
+                document.document_id,
+                active_patient_id,
+            )
+
+    return accepted, excluded_count
 
 
 # ---------- running the workflow ----------
@@ -121,10 +176,16 @@ def _redact(value: Any, paths: list[Path]) -> Any:
             value = value.replace(str(path), path.stem)
             value = value.replace(path.as_posix(), path.stem)
         return value
+
     if isinstance(value, list):
         return [_redact(item, paths) for item in value]
+
     if isinstance(value, dict):
-        return {key: _redact(item, paths) for key, item in value.items()}
+        return {
+            key: _redact(item, paths)
+            for key, item in value.items()
+        }
+
     return value
 
 
@@ -140,7 +201,8 @@ def build_report(
     patient: PatientProfile | None,
     uploaded_paths: list[Path],
 ) -> FinalReport:
-    """Assemble the final report from the agent results of a workflow run."""
+    """Assemble a patient-safe final report from workflow agent results."""
+
     results = {
         name: _hide_paths(output, uploaded_paths)
         for name, output in state.get("agent_results", {}).items()
@@ -148,27 +210,52 @@ def build_report(
 
     def completed(name: str) -> dict[str, Any] | None:
         output = results.get(name)
+
         if output and output.status == AgentStatus.COMPLETED:
             return output.result
+
         return None
 
     profile = patient
     history = completed("patient_history_agent")
+
     if history:
-        profile = PatientProfile.model_validate(history["patient_profile"])
+        profile = PatientProfile.model_validate(
+            history["patient_profile"]
+        )
 
     xray = completed("xray_agent")
     documents = completed("document_agent")
     evidence = completed("evidence_agent")
     drugs = completed("drug_interaction_agent")
 
+    raw_documents = (documents or {}).get("documents", [])
+
+    safe_documents, excluded_document_count = (
+        _filter_documents_for_patient(raw_documents, profile)
+    )
+
+    # Sanitize document_agent inside agent_statuses as well.
+    # Otherwise excluded documents could still appear in the final report.
+    document_agent_output = results.get("document_agent")
+
+    if document_agent_output and document_agent_output.result is not None:
+        sanitized_result = {
+            **document_agent_output.result,
+            "documents": [
+                document.model_dump(mode="json")
+                for document in safe_documents
+            ],
+        }
+
+        results["document_agent"] = document_agent_output.model_copy(
+            update={"result": sanitized_result}
+        )
+
     report_output = run_report_agent(
         patient_profile=profile,
         xray_results=[XRayResult.model_validate(xray)] if xray else [],
-        document_findings=[
-            DocumentResult.model_validate(item)
-            for item in (documents or {}).get("documents", [])
-        ],
+        document_findings=safe_documents,
         medical_evidence=[
             EvidenceItem.model_validate(item)
             for item in (evidence or {}).get("evidence", [])
@@ -183,7 +270,16 @@ def build_report(
     if report_output.status == AgentStatus.FAILED:
         raise RuntimeError(report_output.error)
 
-    return FinalReport.model_validate(report_output.result)
+    report = FinalReport.model_validate(report_output.result)
+
+    if excluded_document_count:
+        report.limitations.append(
+            f"{excluded_document_count} uploaded document(s) were excluded "
+            "because their Patient ID was missing or did not match the "
+            "active patient. Their contents were not included in this report."
+        )
+
+    return report
 
 
 def execute_run(
@@ -211,7 +307,11 @@ def execute_run(
             )
         )
 
-        uploaded = ([xray_path] if xray_path else []) + document_paths
+        uploaded = (
+            ([xray_path] if xray_path else [])
+            + document_paths
+        )
+
         report = build_report(state, patient, uploaded)
         save_report(report, run_id)
 
@@ -225,6 +325,7 @@ def execute_run(
                 "failed_agents": state.get("failed_agents", []),
             },
         )
+
         logger.info(
             "Run %s completed (completed=%s, skipped=%s, failed=%s)",
             run_id,
@@ -232,8 +333,11 @@ def execute_run(
             state.get("skipped_agents", []),
             state.get("failed_agents", []),
         )
+
     except Exception:
         logger.exception("Run %s failed", run_id)
         update_run(
-            run_id, "failed", {"error": "The analysis could not be completed."}
+            run_id,
+            "failed",
+            {"error": "The analysis could not be completed."},
         )

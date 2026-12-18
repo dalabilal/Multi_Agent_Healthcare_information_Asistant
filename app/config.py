@@ -31,8 +31,11 @@ class Settings(BaseSettings):
     # OpenRouter configuration
     openrouter_api_key: str = ""
     openrouter_model: str = "openrouter/free"
-    use_llm_polishing: bool = False
     openrouter_timeout: float = 20.0
+
+    # Independent LLM features
+    use_llm_polishing: bool = False
+    use_llm_medical_qa: bool = False
 
     # RAG configuration
     chroma_path: str = "data/chroma"

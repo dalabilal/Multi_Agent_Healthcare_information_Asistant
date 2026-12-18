@@ -23,6 +23,7 @@ matplotlib
 
 # PDF Processing
 PyMuPDF==2.2
+reportlab
 
 # Image Processing
 Pillow

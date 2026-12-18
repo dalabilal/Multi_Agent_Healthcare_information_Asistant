@@ -1,3 +1,4 @@
+
 import time
 
 from app.drugs.lookup import find_interaction
@@ -96,7 +97,11 @@ def _drug_evidence(output: AgentOutput) -> list[EvidenceItem]:
     return items
 
 
-def _page_text(document_output: AgentOutput | None, document_id: str, page: int | None) -> str | None:
+def _page_text(
+    document_output: AgentOutput | None,
+    document_id: str,
+    page: int | None,
+) -> str | None:
     if document_output is None or not document_output.result:
         return None
 
@@ -110,7 +115,8 @@ def _page_text(document_output: AgentOutput | None, document_id: str, page: int 
 
 
 def _document_evidence(
-    history_output: AgentOutput, document_output: AgentOutput | None
+    history_output: AgentOutput,
+    document_output: AgentOutput | None,
 ) -> list[EvidenceItem]:
     """Check that each fact taken from a document appears on the cited page."""
     items: list[EvidenceItem] = []
@@ -152,10 +158,10 @@ def _document_evidence(
 
 
 def run_evidence_agent(agent_results: dict[str, AgentOutput]) -> AgentOutput:
-    """Verify the claims made by the other agents against their sources.
+    """Verify claims and return unique references for supported evidence.
 
-    Supported claims keep their verified sources. Unsupported claims are
-    flagged and carry no sources, so no citation is ever invented.
+    All evidence items are preserved. Duplicate source references are removed
+    from the final sources list without changing the verification results.
     """
     start_time = time.perf_counter()
 
@@ -173,6 +179,7 @@ def run_evidence_agent(agent_results: dict[str, AgentOutput]) -> AgentOutput:
         history = agent_results.get("patient_history_agent")
         if history and history.status == AgentStatus.COMPLETED:
             items += _document_evidence(history, agent_results.get("document_agent"))
+
     except Exception as error:
         return AgentOutput(
             agent_name="evidence_agent",
@@ -183,6 +190,19 @@ def run_evidence_agent(agent_results: dict[str, AgentOutput]) -> AgentOutput:
 
     unsupported = [item for item in items if not item.is_supported]
 
+    # Remove duplicate source references while preserving their original order.
+    unique_sources: dict[
+        tuple[SourceType, str, int | None], SourceReference
+    ] = {}
+
+    for item in items:
+        if not item.is_supported:
+            continue
+
+        for source in item.sources:
+            key = (source.source_type, source.source_id, source.page_number)
+            unique_sources.setdefault(key, source)
+
     return AgentOutput(
         agent_name="evidence_agent",
         status=AgentStatus.COMPLETED,
@@ -192,8 +212,6 @@ def run_evidence_agent(agent_results: dict[str, AgentOutput]) -> AgentOutput:
             "supported_claims": len(items) - len(unsupported),
             "unsupported_claims": [item.model_dump(mode="json") for item in unsupported],
         },
-        sources=[
-            source for item in items if item.is_supported for source in item.sources
-        ],
+        sources=list(unique_sources.values()),
         execution_time_seconds=time.perf_counter() - start_time,
     )

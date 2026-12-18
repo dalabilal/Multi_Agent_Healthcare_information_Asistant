@@ -1,3 +1,4 @@
+
 .report-section {
   margin-top: 25px;
 }
@@ -31,8 +32,10 @@
 
 .report-meta {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
   padding: 15px 17px;
   background: #f5f9f7;
   border: 1px solid var(--border);
@@ -42,8 +45,47 @@
   overflow-wrap: anywhere;
 }
 
+.report-meta-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .report-meta strong {
   color: var(--navy);
+}
+
+.download-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--teal-dark);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, opacity 0.2s ease;
+  flex-shrink: 0;
+}
+
+.download-pdf-button:hover:not(:disabled) {
+  background: var(--navy);
+}
+
+.download-pdf-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.pdf-download-error {
+  margin-top: -10px;
 }
 
 .report-block {
@@ -325,7 +367,12 @@
   }
 
   .report-meta {
+    align-items: stretch;
     font-size: 10px;
+  }
+
+  .download-pdf-button {
+    width: 100%;
   }
 
   .agent-detail-row {

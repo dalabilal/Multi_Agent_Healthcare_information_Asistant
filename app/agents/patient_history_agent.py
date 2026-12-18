@@ -13,7 +13,7 @@ from shared.schemas import (
     SourceType,
 )
 
-# Document fields merged into the patient profile, by profile field name.
+
 _TEXT_FIELDS = {
     "medications": "medications",
     "conditions": "medical_conditions",
@@ -22,9 +22,10 @@ _TEXT_FIELDS = {
 
 def _add_unique(items: list[str], value: str) -> None:
     """Append a value unless it is already present (case-insensitive)."""
+    cleaned_value = value.strip()
 
-    if value.strip().lower() not in {item.lower() for item in items}:
-        items.append(value.strip())
+    if cleaned_value.lower() not in {item.lower() for item in items}:
+        items.append(cleaned_value)
 
 
 def run_patient_history_agent(
@@ -32,7 +33,7 @@ def run_patient_history_agent(
     documents: list[dict[str, Any]] | None = None,
     patient_id: str | None = None,
 ) -> AgentOutput:
-    """Merge the supplied patient profile with data extracted from documents."""
+    """Merge only documents whose identity can be associated safely."""
 
     start_time = time.perf_counter()
 
@@ -51,6 +52,7 @@ def run_patient_history_agent(
         )
 
     merged = profile.model_copy(deep=True)
+
     if patient_id:
         merged.patient_id = patient_id
 
@@ -67,20 +69,39 @@ def run_patient_history_agent(
             else None
         )
 
-        # Use the document ID only when no known patient ID is available.
+        active_patient_id = merged.patient_id
+
+        # A document without an ID cannot be attached to a known patient.
+        if not extracted_id_value and active_patient_id.lower() != "unknown":
+            uncertain_items.append(
+                {
+                    "field": "patient_id",
+                    "value": None,
+                    "document_id": document_id,
+                    "reason": (
+                        "Document has no extracted Patient ID. "
+                        "Its information was not merged into the active patient."
+                    ),
+                }
+            )
+            continue
+
+        # When no patient is known, an identified document can establish
+        # the patient context for this document-only analysis.
         if extracted_id_value:
-            if merged.patient_id.lower() == "unknown":
+            if active_patient_id.lower() == "unknown":
                 merged.patient_id = extracted_id_value
 
-            # Never merge information from a different identified patient.
-            elif merged.patient_id.lower() != extracted_id_value.lower():
+            elif active_patient_id.lower() != extracted_id_value.lower():
                 uncertain_items.append(
                     {
                         "field": "patient_id",
                         "value": extracted_id_value,
                         "document_id": document_id,
                         "page_number": extracted_id.get("source_page"),
-                        "reason": "Patient ID does not match the active patient profile.",
+                        "reason": (
+                            "Patient ID does not match the active patient profile."
+                        ),
                     }
                 )
                 continue
@@ -96,14 +117,15 @@ def run_patient_history_agent(
 
         for document_field, profile_field in _TEXT_FIELDS.items():
             for item in document.get(document_field, []):
-                _add_unique(getattr(merged, profile_field), item["value"])
+                value = item["value"]
+                _add_unique(getattr(merged, profile_field), value)
 
                 sources.append(
                     SourceReference(
                         source_type=SourceType.DOCUMENT,
                         source_id=document_id,
                         page_number=item["source_page"],
-                        excerpt=item["value"],
+                        excerpt=value,
                     )
                 )
 
@@ -111,7 +133,7 @@ def run_patient_history_agent(
                     uncertain_items.append(
                         {
                             "field": profile_field,
-                            "value": item["value"],
+                            "value": value,
                             "document_id": document_id,
                             "page_number": item["source_page"],
                         }

@@ -40,13 +40,26 @@ export default function PatientForm({
             <span className="section-number">01 / PATIENT DETAILS</span>
             <h3>Patient Information</h3>
             <p>
-              Use an existing Patient ID or create a new patient.
+              Enter patient details or use an existing Patient ID.
             </p>
           </div>
         </div>
 
         <div className="form-grid">
-          <div className="form-group">
+          <div className="form-group full-width">
+            <label htmlFor="fullName">Full Name</label>
+            <input
+              id="fullName"
+              type="text"
+              name="fullName"
+              placeholder="Enter patient's full name"
+              value={patient.fullName || ""}
+              onChange={onPatientChange}
+              maxLength="150"
+            />
+          </div>
+
+          <div className="form-group full-width">
             <label htmlFor="patientId">Existing Patient ID</label>
             <input
               id="patientId"
@@ -188,10 +201,7 @@ export default function PatientForm({
             <h4>Chest X-ray</h4>
             <p>Upload a chest X-ray image for analysis.</p>
 
-            <label
-              htmlFor="xray-upload"
-              className="upload-action"
-            >
+            <label htmlFor="xray-upload" className="upload-action">
               <UploadCloud size={17} />
               Choose image
             </label>
@@ -236,10 +246,7 @@ export default function PatientForm({
             <h4>Medical PDF Report</h4>
             <p>Upload an existing medical report.</p>
 
-            <label
-              htmlFor="pdf-upload"
-              className="upload-action"
-            >
+            <label htmlFor="pdf-upload" className="upload-action">
               <UploadCloud size={17} />
               Choose PDF
             </label>

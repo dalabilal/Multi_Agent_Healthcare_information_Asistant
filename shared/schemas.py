@@ -93,10 +93,12 @@ class DocumentResult(SchemaBase):
     status: AgentStatus = AgentStatus.COMPLETED
 
 
+
 class PatientProfile(SchemaBase):
     """Patient context supplied by the user or normalized from records."""
 
     patient_id: str
+    full_name: str | None = Field(default=None, min_length=1, max_length=150)
     age: int | None = Field(default=None, ge=0, le=130)
     sex: str | None = None
     medical_conditions: list[str] = Field(default_factory=list)
@@ -104,7 +106,6 @@ class PatientProfile(SchemaBase):
     allergies: list[str] = Field(default_factory=list)
     lab_results: list[LabResult] = Field(default_factory=list)
     medical_history: list[str] = Field(default_factory=list)
-
 
 class EvidenceItem(SchemaBase):
     claim: str

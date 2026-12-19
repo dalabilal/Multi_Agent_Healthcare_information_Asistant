@@ -110,6 +110,12 @@ PROFILE = {
 
 DOCUMENT = {
     "document_id": "doc_1",
+    "patient_id": {
+        "value": "pat_1",
+        "source_page": 1,
+        "confidence": 0.95,
+        "is_uncertain": False,
+    },
     "medications": [
         {"value": "aspirin", "source_page": 1},
         {"value": "Metformin", "source_page": 2, "is_uncertain": True},
@@ -131,7 +137,68 @@ def test_history_agent_merges_profile_with_document_data():
     assert merged["medical_conditions"] == ["hypertension", "type 2 diabetes"]
     assert merged["lab_results"][0]["name"] == "HbA1c"
 
+def test_history_agent_merges_document_without_patient_id_when_patient_selected():
+    document = {
+        **DOCUMENT,
+        "patient_id": None,
+        "medications": [{"value": "Metformin", "source_page": 1}],
+    }
 
+    output = run_patient_history_agent(PROFILE, [document])
+
+    merged = output.result["patient_profile"]
+
+    assert output.status == AgentStatus.COMPLETED
+    assert merged["patient_id"] == "pat_1"
+    assert "Metformin" in merged["medications"]
+
+    warning = output.result["uncertain_items"][0]
+    assert warning["field"] == "patient_id"
+    assert warning["document_id"] == "doc_1"
+    assert "not independently verified" in warning["reason"]
+
+
+def test_history_agent_merges_document_with_matching_patient_id():
+    output = run_patient_history_agent(PROFILE, [DOCUMENT])
+
+    merged = output.result["patient_profile"]
+
+    assert merged["patient_id"] == "pat_1"
+    assert "Metformin" in merged["medications"]
+    assert not any(
+        item["field"] == "patient_id"
+        for item in output.result["uncertain_items"]
+    )
+
+
+def test_history_agent_rejects_document_with_different_patient_id():
+    document = {
+        **DOCUMENT,
+        "patient_id": {
+            "value": "pat_2",
+            "source_page": 1,
+            "confidence": 0.95,
+            "is_uncertain": False,
+        },
+        "medications": [{"value": "Warfarin", "source_page": 1}],
+        "conditions": [{"value": "diabetes", "source_page": 1}],
+        "lab_values": [],
+    }
+
+    output = run_patient_history_agent(PROFILE, [document])
+
+    merged = output.result["patient_profile"]
+
+    assert merged["patient_id"] == "pat_1"
+    assert "Warfarin" not in merged["medications"]
+    assert "diabetes" not in merged["medical_conditions"]
+
+    warning = output.result["uncertain_items"][0]
+    assert warning["field"] == "patient_id"
+    assert warning["value"] == "pat_2"
+    assert "does not match" in warning["reason"]
+
+    
 def test_history_agent_references_document_pages_and_flags_uncertain():
     output = run_patient_history_agent(PROFILE, [DOCUMENT])
 
@@ -158,9 +225,9 @@ def test_history_agent_works_with_profile_only():
 
 
 def test_history_agent_works_with_documents_only():
-    output = run_patient_history_agent(None, [DOCUMENT], patient_id="pat_9")
+    output = run_patient_history_agent(None, [DOCUMENT], patient_id="pat_1")
 
-    assert output.result["patient_profile"]["patient_id"] == "pat_9"
+    assert output.result["patient_profile"]["patient_id"] == "pat_1"
     assert "Metformin" in output.result["patient_profile"]["medications"]
 
 

@@ -347,17 +347,139 @@
   font-weight: 700;
 }
 
-.evidence-content {
-  max-width: 100%;
-  overflow-x: auto;
-  padding: 13px;
-  border-radius: 8px;
-  background: #f5f8f5;
-  color: var(--text);
-  font-family: monospace;
+/* Medical Evidence */
+
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.evidence-card {
+  padding: 17px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fbfdfb;
+  min-width: 0;
+}
+
+.evidence-supported {
+  border-left: 4px solid #329b8d;
+}
+
+.evidence-unsupported {
+  border-left: 4px solid #d47b66;
+}
+
+.evidence-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.evidence-status-icon {
+  display: flex;
+  align-items: center;
+  color: #329b8d;
+}
+
+.evidence-unsupported .evidence-status-icon {
+  color: #b44e45;
+}
+
+.evidence-status {
+  padding: 6px 11px;
+  border-radius: 20px;
   font-size: 10px;
-  line-height: 1.6;
-  white-space: pre-wrap;
+  font-weight: 700;
+}
+
+.evidence-status.supported {
+  background: #e6f5ec;
+  color: #277451;
+}
+
+.evidence-status.unsupported {
+  background: #fff0ed;
+  color: #b44e45;
+}
+
+.evidence-claim,
+.evidence-explanation {
+  margin-bottom: 14px;
+}
+
+.evidence-field-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+  color: var(--navy);
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.evidence-claim p {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.evidence-explanation p {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.evidence-sources {
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+
+.evidence-source {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f1f7f3;
+  min-width: 0;
+}
+
+.evidence-source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.evidence-source-meta span {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #e1eee7;
+  color: var(--teal-dark);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.evidence-source blockquote {
+  padding-left: 11px;
+  border-left: 3px solid #82b9a7;
+  color: var(--text);
+  font-size: 11px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.evidence-source-id {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 9px;
   overflow-wrap: anywhere;
 }
 
@@ -382,4 +504,44 @@
   .result-card {
     padding: 13px;
   }
+
+  .evidence-card {
+    padding: 13px;
+  }
+
+  .evidence-card-header {
+    align-items: flex-start;
+  }
+
+  .evidence-source {
+    padding: 10px;
+  }
+}
+
+.evidence-scroll-container {
+  max-height: 520px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 3px 10px 3px 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #9bbcaf #f1f7f3;
+  overscroll-behavior: contain;
+}
+
+.evidence-scroll-container::-webkit-scrollbar {
+  width: 7px;
+}
+
+.evidence-scroll-container::-webkit-scrollbar-track {
+  background: #f1f7f3;
+  border-radius: 10px;
+}
+
+.evidence-scroll-container::-webkit-scrollbar-thumb {
+  background: #9bbcaf;
+  border-radius: 10px;
+}
+
+.evidence-scroll-container::-webkit-scrollbar-thumb:hover {
+  background: #329b8d;
 }

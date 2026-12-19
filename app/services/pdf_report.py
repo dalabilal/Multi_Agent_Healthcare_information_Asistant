@@ -10,7 +10,6 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     HRFlowable,
-    KeepTogether,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -21,8 +20,19 @@ from reportlab.platypus import (
 from shared.schemas import FinalReport
 
 
+def _to_dict(record: Any) -> dict:
+    """Convert a Pydantic model or dictionary into a dictionary."""
+    if hasattr(record, "model_dump"):
+        return record.model_dump(mode="json")
+
+    if isinstance(record, dict):
+        return record.copy()
+
+    return {"value": record}
+
+
 def _format_value(value: Any) -> str:
-    """Convert nested report values into readable text."""
+    """Convert nested report values into readable, escaped text."""
     if value is None:
         return "Not provided"
 
@@ -30,14 +40,19 @@ def _format_value(value: Any) -> str:
         return "Yes" if value else "No"
 
     if isinstance(value, dict):
-        return "; ".join(
-            f"{key.replace('_', ' ').title()}: {_format_value(item)}"
+        if not value:
+            return "None recorded"
+
+        return "<br/>".join(
+            f"<b>{escape(str(key).replace('_', ' ').title())}:</b> "
+            f"{_format_value(item)}"
             for key, item in value.items()
         )
 
     if isinstance(value, list):
         if not value:
             return "None recorded"
+
         return "<br/>".join(
             f"• {_format_value(item)}" for item in value
         )
@@ -46,10 +61,6 @@ def _format_value(value: Any) -> str:
         return f"{value:.4f}".rstrip("0").rstrip(".")
 
     return escape(str(value)).replace("\n", "<br/>")
-
-
-def _paragraph(text: str, style: ParagraphStyle) -> Paragraph:
-    return Paragraph(text, style)
 
 
 def _section_title(title: str, styles: dict) -> list:
@@ -83,7 +94,12 @@ def _key_value_table(
         for label, value in items
     ]
 
-    table = Table(rows, colWidths=[48 * mm, 112 * mm], repeatRows=0)
+    table = Table(
+        rows,
+        colWidths=[48 * mm, 112 * mm],
+        repeatRows=0,
+    )
+
     table.setStyle(
         TableStyle(
             [
@@ -97,7 +113,130 @@ def _key_value_table(
             ]
         )
     )
+
     return table
+
+
+def _prepare_xray_record(record: Any) -> dict:
+    """Keep only the ten highest X-ray model scores."""
+    data = _to_dict(record)
+    labels = data.get("labels")
+
+    if isinstance(labels, list):
+        labels = sorted(
+            labels,
+            key=lambda item: (
+                item.get("score", 0)
+                if isinstance(item, dict)
+                else getattr(item, "score", 0)
+            ),
+            reverse=True,
+        )[:10]
+
+        data["labels"] = labels
+
+    return data
+
+
+def _prepare_document_record(record: Any) -> dict:
+    """
+    Keep extracted document information while removing raw page text.
+
+    Document Agent results may contain nested documents with extracted
+    text and page content. These are intentionally excluded to keep
+    the PDF concise.
+    """
+    data = _to_dict(record)
+
+    excluded_fields = {
+        "extracted_text",
+        "pages",
+        "page_text",
+        "raw_text",
+    }
+
+    result = data.get("result")
+
+    if isinstance(result, dict):
+        documents = result.get("documents", [])
+
+        concise_documents = []
+
+        if isinstance(documents, list):
+            for document in documents:
+                if not isinstance(document, dict):
+                    continue
+
+                concise_documents.append(
+                    {
+                        key: document.get(key)
+                        for key in (
+                            "document_id",
+                            "filename",
+                            "status",
+                        )
+                        if document.get(key) is not None
+                    }
+                )
+
+        cleaned_result = {
+            key: value
+            for key, value in result.items()
+            if key not in excluded_fields
+            and key != "documents"
+        }
+
+        cleaned_result["documents"] = concise_documents
+        data["result"] = cleaned_result
+
+    return {
+        key: value
+        for key, value in data.items()
+        if key not in excluded_fields
+    }
+
+
+def _prepare_evidence_record(record: Any) -> dict:
+    """Keep useful evidence while limiting excessively long excerpts."""
+    data = _to_dict(record)
+
+    for key in ("excerpt", "source_text", "text"):
+        value = data.get(key)
+
+        if isinstance(value, str) and len(value) > 500:
+            data[key] = value[:500].rstrip() + "..."
+
+    return data
+
+
+def _prepare_agent_record(record: Any) -> dict:
+    """Keep execution metadata and useful failure/skip reasons."""
+    data = _to_dict(record)
+
+    allowed_fields = {
+        "agent_name",
+        "status",
+        "execution_time_seconds",
+        "error",
+    }
+
+    filtered = {
+        key: value
+        for key, value in data.items()
+        if key in allowed_fields and value is not None
+    }
+
+    result = data.get("result")
+
+    if isinstance(result, dict):
+        reason = result.get("reason")
+
+        if reason:
+            filtered["reason"] = reason
+
+    return filtered or {
+        "details": "Execution metadata is unavailable."
+    }
 
 
 def _records_section(
@@ -106,60 +245,83 @@ def _records_section(
     styles: dict,
     story: list,
     empty_message: str = "No records available.",
+    prepare_record=None,
 ) -> None:
+    """Append a section containing records that can flow across pages."""
     story.extend(_section_title(title, styles))
 
     if not records:
-        story.append(Paragraph(empty_message, styles["BodyText"]))
+        story.append(
+            Paragraph(empty_message, styles["BodyText"])
+        )
         return
 
     for index, record in enumerate(records, start=1):
-        data = record.model_dump(mode="json") if hasattr(
-            record, "model_dump"
-        ) else record
+        data = (
+            prepare_record(record)
+            if prepare_record
+            else _to_dict(record)
+        )
+
+        story.append(
+            Paragraph(
+                f"<b>{escape(title)} #{index}</b>",
+                styles["RecordHeading"],
+            )
+        )
 
         if isinstance(data, dict):
-            rows = [
-                (key.replace("_", " ").title(), value)
-                for key, value in data.items()
-            ]
-            story.append(
-                KeepTogether(
-                    [
-                        Paragraph(
-                            f"<b>{escape(title)} #{index}</b>",
-                            styles["RecordHeading"],
-                        ),
-                        _key_value_table(rows, styles),
-                        Spacer(1, 3 * mm),
-                    ]
+            for key, value in data.items():
+                label = str(key).replace("_", " ").title()
+
+                story.append(
+                    Paragraph(
+                        f"<b>{escape(label)}:</b>",
+                        styles["FieldLabel"],
+                    )
                 )
-            )
+
+                story.append(
+                    Paragraph(
+                        _format_value(value),
+                        styles["BodyText"],
+                    )
+                )
         else:
             story.append(
-                Paragraph(_format_value(data), styles["BodyText"])
+                Paragraph(
+                    _format_value(data),
+                    styles["BodyText"],
+                )
             )
+
+        story.append(Spacer(1, 3 * mm))
 
 
 def _add_page_number(canvas, document) -> None:
+    """Draw a consistent footer on every page."""
     canvas.saveState()
+
     canvas.setFont("Helvetica", 8)
     canvas.setFillColor(colors.HexColor("#687586"))
+
     canvas.drawString(
         20 * mm,
         12 * mm,
         "Multi-Agent Healthcare Assistant",
     )
+
     canvas.drawRightString(
         A4[0] - 20 * mm,
         12 * mm,
         f"Page {document.page}",
     )
+
     canvas.restoreState()
 
 
 def generate_report_pdf(report: FinalReport) -> bytes:
-    """Generate a downloadable PDF using the stored FinalReport data."""
+    """Generate a concise downloadable PDF from the stored report."""
     buffer = BytesIO()
 
     document = SimpleDocTemplate(
@@ -229,6 +391,15 @@ def generate_report_pdf(report: FinalReport) -> bytes:
             textColor=colors.HexColor("#263238"),
             splitLongWords=True,
         ),
+        "FieldLabel": ParagraphStyle(
+            "FieldLabel",
+            parent=base_styles["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8,
+            leading=11,
+            textColor=colors.HexColor("#34495E"),
+            spaceBefore=1 * mm,
+        ),
         "BodyText": ParagraphStyle(
             "ReportBody",
             parent=base_styles["BodyText"],
@@ -242,7 +413,10 @@ def generate_report_pdf(report: FinalReport) -> bytes:
 
     story = [
         Spacer(1, 5 * mm),
-        Paragraph("Healthcare Analysis Report", styles["Title"]),
+        Paragraph(
+            "Healthcare Analysis Report",
+            styles["Title"],
+        ),
         Paragraph(
             "Multi-Agent Healthcare Assistant",
             styles["Subtitle"],
@@ -259,6 +433,7 @@ def generate_report_pdf(report: FinalReport) -> bytes:
     story.extend(
         _section_title("Report Information", styles)
     )
+
     story.append(
         _key_value_table(
             [
@@ -270,10 +445,39 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         )
     )
 
-    story.extend(_section_title("Patient Summary", styles))
+    story.extend(
+        _section_title("AI-Generated Report Overview", styles)
+    )
+
     story.append(
         Paragraph(
-            _format_value(report.patient_summary or "No summary available."),
+            _format_value(
+                report.report_summary
+                or "No AI-generated overview is available."
+            ),
+            styles["BodyText"],
+        )
+    )
+
+    story.append(
+        Paragraph(
+            "This overview is generated from the available report "
+            "information. Review the detailed findings and limitations "
+            "below. It is not a medical diagnosis.",
+            styles["Subtitle"],
+        )
+    )
+
+    story.extend(
+        _section_title("Patient Summary", styles)
+    )
+
+    story.append(
+        Paragraph(
+            _format_value(
+                report.patient_summary
+                or "No patient summary available."
+            ),
             styles["BodyText"],
         )
     )
@@ -283,6 +487,16 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         report.xray_results,
         styles,
         story,
+        prepare_record=_prepare_xray_record,
+    )
+
+    story.append(
+        Paragraph(
+            "Only the ten highest model scores are displayed for each "
+            "X-ray result. These scores are not confirmed diagnoses "
+            "or calibrated clinical probabilities.",
+            styles["Subtitle"],
+        )
     )
 
     _records_section(
@@ -290,6 +504,7 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         report.document_findings,
         styles,
         story,
+        prepare_record=_prepare_document_record,
     )
 
     _records_section(
@@ -304,6 +519,7 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         report.medical_evidence,
         styles,
         story,
+        prepare_record=_prepare_evidence_record,
     )
 
     _records_section(
@@ -311,9 +527,13 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         report.agent_statuses,
         styles,
         story,
+        prepare_record=_prepare_agent_record,
     )
 
-    story.extend(_section_title("Analysis Limitations", styles))
+    story.extend(
+        _section_title("Analysis Limitations", styles)
+    )
+
     if report.limitations:
         story.append(
             Paragraph(
@@ -323,10 +543,16 @@ def generate_report_pdf(report: FinalReport) -> bytes:
         )
     else:
         story.append(
-            Paragraph("No limitations recorded.", styles["BodyText"])
+            Paragraph(
+                "No limitations recorded.",
+                styles["BodyText"],
+            )
         )
 
-    story.extend(_section_title("Disclaimer", styles))
+    story.extend(
+        _section_title("Disclaimer", styles)
+    )
+
     story.append(
         Paragraph(
             _format_value(report.disclaimer),

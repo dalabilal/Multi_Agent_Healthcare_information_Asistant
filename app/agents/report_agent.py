@@ -1,8 +1,12 @@
 
+import json
 import time
 from uuid import uuid4
 
-from app.services.llm_polisher import polish_patient_summary
+from app.services.llm_polisher import (
+    generate_report_summary,
+    polish_patient_summary,
+)
 from shared.schemas import (
     AgentOutput,
     AgentStatus,
@@ -50,9 +54,7 @@ def build_patient_summary(
         )
 
     if patient.allergies:
-        details.append(
-            "Allergies: " + ", ".join(patient.allergies)
-        )
+        details.append("Allergies: " + ", ".join(patient.allergies))
 
     if patient.medical_history:
         details.append(
@@ -130,6 +132,63 @@ def build_final_report(
     )
 
 
+def build_report_summary_context(report: FinalReport) -> str:
+    """
+    Prepare concise, relevant report data for the LLM.
+
+    Large extracted document text and nested agent results are excluded.
+    Original report data remains unchanged.
+    """
+
+    xray_data = []
+
+    for xray in report.xray_results:
+        data = xray.model_dump(mode="json")
+
+        labels = data.get("labels", [])
+        if labels:
+            data["labels"] = sorted(
+                labels,
+                key=lambda item: item.get("score", 0),
+                reverse=True,
+            )[:10]
+
+        xray_data.append(data)
+
+    document_data = []
+
+    for document in report.document_findings:
+        data = document.model_dump(mode="json")
+        data.pop("extracted_text", None)
+        data.pop("pages", None)
+        document_data.append(data)
+
+    agent_data = []
+
+    for agent in report.agent_statuses:
+        data = agent.model_dump(mode="json")
+        data.pop("result", None)
+        agent_data.append(data)
+
+    context = {
+        "patient_summary": report.patient_summary,
+        "xray_results": xray_data,
+        "document_findings": document_data,
+        "drug_interactions": [
+            item.model_dump(mode="json")
+            for item in report.drug_interactions
+        ],
+        "medical_evidence": [
+            item.model_dump(mode="json")
+            for item in report.medical_evidence
+        ],
+        "agent_statuses": agent_data,
+        "limitations": report.limitations,
+    }
+
+    return json.dumps(context, ensure_ascii=False, indent=2)
+
+
 def run_report_agent(
     patient_profile: PatientProfile | None = None,
     xray_results: list[XRayResult] | None = None,
@@ -138,7 +197,7 @@ def run_report_agent(
     drug_interactions: list[DrugInteraction] | None = None,
     agent_statuses: list[AgentOutput] | None = None,
 ) -> AgentOutput:
-    """Generate a final report with optional LLM summary polishing."""
+    """Generate a final report with optional LLM summaries."""
 
     start_time = time.perf_counter()
 
@@ -152,14 +211,23 @@ def run_report_agent(
             agent_statuses=agent_statuses,
         )
 
-        # Optional language polishing.
-        # The original summary is preserved if polishing is unavailable.
+        # Polish the existing patient summary.
         polished_summary = polish_patient_summary(
             report.patient_summary
         )
 
         if polished_summary:
             report.patient_summary = polished_summary
+
+        # Generate a separate overview of the complete report.
+        report_context = build_report_summary_context(report)
+
+        generated_summary = generate_report_summary(report_context)
+
+        # Keep the report usable if the LLM is disabled or unavailable.
+        report.report_summary = (
+            generated_summary or report.patient_summary
+        )
 
         return AgentOutput(
             agent_name="report_agent",

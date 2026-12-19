@@ -1,3 +1,4 @@
+
 import sys
 import types
 
@@ -44,10 +45,19 @@ DOCUMENT_OUTPUT = AgentOutput(
         "documents": [
             {
                 "document_id": "doc_1",
+                "patient_id": {
+                    "value": "pat_1",
+                    "source_page": 1,
+                    "confidence": 0.95,
+                    "is_uncertain": False,
+                },
                 "pages": [
                     {
                         "page_number": 1,
-                        "text": "Medications: Metformin 500 mg. HbA1c 7.1 %",
+                        "text": (
+                            "Patient ID: pat_1. "
+                            "Medications: Metformin 500 mg. HbA1c 7.1 %"
+                        ),
                     }
                 ],
                 "medications": [{"value": "Metformin", "source_page": 1}],
@@ -147,7 +157,9 @@ def test_document_facts_found_on_the_cited_page_are_supported():
         }
     )
 
-    assert output.result["total_claims"] == 2
+    # Patient ID, medication, and lab value are all verified against page 1.
+    assert output.result["total_claims"] == 3
+    assert output.result["supported_claims"] == 3
     assert output.result["unsupported_claims"] == []
 
 
@@ -167,7 +179,9 @@ def test_document_fact_missing_from_the_page_is_flagged():
         }
     )
 
-    assert output.result["supported_claims"] == 0
+    # Patient ID is supported, but Warfarin is absent from the cited page.
+    assert output.result["supported_claims"] == 1
+    assert len(output.result["unsupported_claims"]) == 1
     assert "not found" in output.result["unsupported_claims"][0]["explanation"]
 
 
@@ -230,7 +244,7 @@ def test_evidence_agent_runs_once_after_all_agents_including_history(
     claims = " ".join(item["claim"] for item in evidence.result["evidence"])
 
     assert result["completed_agents"].count("evidence_agent") == 1
-    assert "Document doc_1" in claims  # history ran before evidence
+    assert "Document doc_1" in claims
     assert "warfarin and aspirin" in claims
     assert evidence.result["unsupported_claims"] == []
 

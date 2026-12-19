@@ -1,3 +1,4 @@
+
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any
@@ -93,7 +94,6 @@ class DocumentResult(SchemaBase):
     status: AgentStatus = AgentStatus.COMPLETED
 
 
-
 class PatientProfile(SchemaBase):
     """Patient context supplied by the user or normalized from records."""
 
@@ -106,6 +106,7 @@ class PatientProfile(SchemaBase):
     allergies: list[str] = Field(default_factory=list)
     lab_results: list[LabResult] = Field(default_factory=list)
     medical_history: list[str] = Field(default_factory=list)
+
 
 class EvidenceItem(SchemaBase):
     claim: str
@@ -136,18 +137,24 @@ class AgentOutput(SchemaBase):
 
 
 class FinalReport(SchemaBase):
+    """Structured final report assembled from agent outputs."""
+
     report_id: str
     patient_id: str | None = None
     generated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
+
     patient_summary: str = ""
+    report_summary: str = ""
+
     xray_results: list[XRayResult] = Field(default_factory=list)
     document_findings: list[DocumentResult] = Field(default_factory=list)
     medical_evidence: list[EvidenceItem] = Field(default_factory=list)
     drug_interactions: list[DrugInteraction] = Field(default_factory=list)
     agent_statuses: list[AgentOutput] = Field(default_factory=list)
     limitations: list[str] = Field(default_factory=list)
+
     disclaimer: str = (
         "This output is for research and educational decision support only. "
         "It is not a medical diagnosis or a substitute for professional care."

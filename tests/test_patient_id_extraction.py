@@ -94,3 +94,43 @@ def test_history_agent_skips_document_with_different_patient_id():
 
     assert output.result["uncertain_items"][0]["field"] == "patient_id"
     assert output.result["uncertain_items"][0]["value"] == "TEST-002"
+
+
+def test_history_agent_skips_document_without_patient_id_for_known_patient():
+    document = {
+        "document_id": "doc-004",
+        "medications": [
+            {"value": "Unverified Medication", "source_page": 1}
+        ],
+        "conditions": [
+            {"value": "Unverified Condition", "source_page": 1}
+        ],
+        "lab_values": [
+            {
+                "name": "Glucose",
+                "value": "150",
+                "unit": "mg/dL",
+                "source_page": 1,
+            }
+        ],
+    }
+
+    output = run_patient_history_agent(
+        {
+            "patient_id": "TEST-001",
+            "medications": ["Aspirin"],
+        },
+        [document],
+    )
+
+    profile = output.result["patient_profile"]
+
+    assert profile["patient_id"] == "TEST-001"
+    assert profile["medications"] == ["Aspirin"]
+    assert profile["medical_conditions"] == []
+    assert profile["lab_results"] == []
+
+    uncertain = output.result["uncertain_items"]
+    assert len(uncertain) == 1
+    assert uncertain[0]["field"] == "patient_id"
+    assert uncertain[0]["document_id"] == "doc-004"

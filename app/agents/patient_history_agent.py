@@ -33,7 +33,7 @@ def run_patient_history_agent(
     documents: list[dict[str, Any]] | None = None,
     patient_id: str | None = None,
 ) -> AgentOutput:
-    """Merge only documents whose identity can be associated safely."""
+    """Merge documents only when they can be safely associated with a patient."""
 
     start_time = time.perf_counter()
 
@@ -69,26 +69,46 @@ def run_patient_history_agent(
             else None
         )
 
+        if isinstance(extracted_id_value, str):
+            extracted_id_value = extracted_id_value.strip()
+        else:
+            extracted_id_value = None
+
         active_patient_id = merged.patient_id
 
-        # A document without an ID cannot be attached to a known patient.
-        if not extracted_id_value and active_patient_id.lower() != "unknown":
+        # If the document has no ID, use the selected patient context
+        # but explicitly record that the document identity is unverified.
+        if not extracted_id_value:
+            if active_patient_id.lower() == "unknown":
+                uncertain_items.append(
+                    {
+                        "field": "patient_id",
+                        "value": None,
+                        "document_id": document_id,
+                        "reason": (
+                            "Document has no extracted Patient ID and no "
+                            "active patient was selected. Its information "
+                            "was not merged."
+                        ),
+                    }
+                )
+                continue
+
             uncertain_items.append(
                 {
                     "field": "patient_id",
                     "value": None,
                     "document_id": document_id,
                     "reason": (
-                        "Document has no extracted Patient ID. "
-                        "Its information was not merged into the active patient."
+                        "Document has no extracted Patient ID. Its information "
+                        "was associated with the selected patient, but the "
+                        "document identity was not independently verified."
                     ),
                 }
             )
-            continue
 
-        # When no patient is known, an identified document can establish
-        # the patient context for this document-only analysis.
-        if extracted_id_value:
+        # If the document contains an ID, it must match the active patient.
+        else:
             if active_patient_id.lower() == "unknown":
                 merged.patient_id = extracted_id_value
 
@@ -100,7 +120,8 @@ def run_patient_history_agent(
                         "document_id": document_id,
                         "page_number": extracted_id.get("source_page"),
                         "reason": (
-                            "Patient ID does not match the active patient profile."
+                            "Patient ID does not match the active patient "
+                            "profile. Document information was not merged."
                         ),
                     }
                 )
@@ -115,6 +136,7 @@ def run_patient_history_agent(
                 )
             )
 
+        # Merge medications and medical conditions.
         for document_field, profile_field in _TEXT_FIELDS.items():
             for item in document.get(document_field, []):
                 value = item["value"]
@@ -139,6 +161,7 @@ def run_patient_history_agent(
                         }
                     )
 
+        # Merge lab results without duplicates.
         known_labs = {
             (lab.name.lower(), lab.value)
             for lab in merged.lab_results

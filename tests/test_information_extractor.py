@@ -1,4 +1,3 @@
-
 from shared.schemas import DocumentResult, PageContent
 from app.documents.information_extractor import extract_medical_information
 
@@ -35,7 +34,52 @@ def test_extract_medical_information():
     assert "hemoglobin" in lab_names
     assert "glucose" in lab_names
 
-    assert result.uncertain_fields == []
+    assert result.uncertain_fields == ["patient_id"]
+
+
+def test_extract_patient_id_same_line():
+    document = DocumentResult(
+        document_id="test-003",
+        filename="patient.pdf",
+        pages=[
+            PageContent(
+                page_number=1,
+                text="Patient ID: pat_123456"
+            )
+        ],
+    )
+
+    result = extract_medical_information(document)
+
+    assert result.patient_id is not None
+    assert result.patient_id.value == "pat_123456"
+    assert result.patient_id.source_page == 1
+
+
+def test_extract_patient_id_next_line():
+    document = DocumentResult(
+        document_id="test-004",
+        filename="patient.pdf",
+        pages=[
+            PageContent(
+                page_number=2,
+                text="""
+                Patient ID
+                pat_115e416db7d0
+
+                Full name
+                Lina Haddad
+                """
+            )
+        ],
+    )
+
+    result = extract_medical_information(document)
+
+    assert result.patient_id is not None
+    assert result.patient_id.value == "pat_115e416db7d0"
+    assert result.patient_id.source_page == 2
+    assert result.patient_id.confidence == 0.95
 
 
 def test_missing_information_is_flagged():
@@ -43,16 +87,21 @@ def test_missing_information_is_flagged():
         document_id="test-002",
         filename="empty.pdf",
         pages=[
-            PageContent(page_number=1, text="Patient report with no medical details.")
+            PageContent(
+                page_number=1,
+                text="Patient report with no medical details."
+            )
         ],
     )
 
     result = extract_medical_information(document)
 
+    assert result.patient_id is None
     assert result.medications == []
     assert result.conditions == []
     assert result.lab_values == []
 
+    assert "patient_id" in result.uncertain_fields
     assert "medications" in result.uncertain_fields
     assert "conditions" in result.uncertain_fields
     assert "lab_values" in result.uncertain_fields

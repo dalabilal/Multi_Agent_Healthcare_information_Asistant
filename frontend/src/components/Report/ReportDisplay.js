@@ -11,7 +11,11 @@ import {
   Microscope,
   Pill,
   ShieldCheck,
+  Sparkles,
   UserRound,
+  CheckCircle2,
+  XCircle,
+  FileText,
 } from "lucide-react";
 
 import "./ReportDisplay.css";
@@ -161,6 +165,25 @@ export default function ReportDisplay({
               {pdfDownloadError}
             </div>
           )}
+
+          {/* AI-generated report overview */}
+          <div className="report-block ai-overview-block">
+            <div className="report-block-title">
+              <Sparkles size={18} />
+              <h4>AI-Generated Report Overview</h4>
+            </div>
+
+            <p className="summary-text">
+              {report.report_summary ||
+                report.patient_summary ||
+                "No report overview available."}
+            </p>
+
+            <p className="report-detail">
+              This overview is generated from the available report data.
+              Please review the detailed findings and limitations below.
+            </p>
+          </div>
 
           <div className="report-block">
             <div className="report-block-title">
@@ -370,6 +393,7 @@ export default function ReportDisplay({
             )}
           </div>
 
+          {/* Structured Medical Evidence */}
           <div className="report-block">
             <div className="report-block-title">
               <ShieldCheck size={18} />
@@ -377,9 +401,104 @@ export default function ReportDisplay({
             </div>
 
             {report.medical_evidence?.length > 0 ? (
-              <pre className="evidence-content">
-                {JSON.stringify(report.medical_evidence, null, 2)}
-              </pre>
+             <div className="evidence-scroll-container">
+              <div className="evidence-list">
+                {report.medical_evidence.map((evidence, index) => {
+                  const sources = Array.isArray(evidence.sources)
+                    ? evidence.sources
+                    : [];
+
+                  return (
+                    <article
+                      className={`evidence-card ${
+                        evidence.is_supported
+                          ? "evidence-supported"
+                          : "evidence-unsupported"
+                      }`}
+                      key={`${evidence.claim || "evidence"}-${index}`}
+                    >
+                      <div className="evidence-card-header">
+                        <div className="evidence-status-icon">
+                          {evidence.is_supported ? (
+                            <CheckCircle2 size={18} />
+                          ) : (
+                            <XCircle size={18} />
+                          )}
+                        </div>
+
+                        <span
+                          className={`evidence-status ${
+                            evidence.is_supported
+                              ? "supported"
+                              : "unsupported"
+                          }`}
+                        >
+                          {evidence.is_supported
+                            ? "Supported"
+                            : "Not Supported"}
+                        </span>
+                      </div>
+
+                      <div className="evidence-claim">
+                        <span className="evidence-field-label">Claim</span>
+                        <p>{evidence.claim || "No claim provided."}</p>
+                      </div>
+
+                      {evidence.explanation && (
+                        <div className="evidence-explanation">
+                          <span className="evidence-field-label">
+                            Explanation
+                          </span>
+                          <p>{evidence.explanation}</p>
+                        </div>
+                      )}
+
+                      <div className="evidence-sources">
+                        <span className="evidence-field-label">
+                          <FileText size={14} />
+                          Sources ({sources.length})
+                        </span>
+
+                        {sources.length > 0 ? (
+                          sources.map((source, sourceIndex) => (
+                            <div
+                              className="evidence-source"
+                              key={`${source.source_id || "source"}-${sourceIndex}`}
+                            >
+                              <div className="evidence-source-meta">
+                                <span>
+                                  {formatLabel(source.source_type || "source")}
+                                </span>
+
+                                {source.page_number != null && (
+                                  <span>Page {source.page_number}</span>
+                                )}
+                              </div>
+
+                              {source.excerpt && (
+                                <blockquote>
+                                  "{source.excerpt}"
+                                </blockquote>
+                              )}
+
+                              {source.source_id && (
+                                <p className="evidence-source-id">
+                                  Source ID: {source.source_id}
+                                </p>
+                              )}
+                            </div>
+                          ))
+                        ) : (
+                          <p className="report-detail">
+                            No source references available.
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  );
+                 })}
+                </div>
+              </div>
             ) : (
               <p className="empty-result">
                 No medical evidence was returned for this analysis.

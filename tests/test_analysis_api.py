@@ -15,7 +15,10 @@ from app.schemas.knowledge import RetrievedPassage
 from app.services.file_store import save_upload
 from app.workflows import graph
 from shared.schemas import AgentOutput, AgentStatus
-
+from app.schemas.analysis import (
+    MedicalQAInformationSource,
+    MedicalQAOutput,
+)
 
 _PNEUMONIA = next(
     d for d in load_documents() if d.metadata["source_id"] == "pneumonia"
@@ -379,7 +382,15 @@ def test_chat_passes_latest_patient_report_to_medical_qa(client, monkeypatch):
         captured["passages"] = passages
         captured["patient_context"] = patient_context
         captured["report_context"] = report_context
-        return "Test answer."
+        return MedicalQAOutput(
+            answer="Test answer.",
+            information_sources=[
+                MedicalQAInformationSource.PATIENT_RECORD,
+                MedicalQAInformationSource.ANALYSIS_REPORT,
+            ],
+            cited_source_ids=[],
+            limitations=[],
+        )
 
     monkeypatch.setattr(
         chat_route,

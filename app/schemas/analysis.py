@@ -1,5 +1,6 @@
 
 from datetime import datetime
+from enum import Enum
 
 from pydantic import Field, field_validator, model_validator
 
@@ -19,7 +20,7 @@ class AnalysisRequest(SchemaBase):
     @field_validator("question")
     @classmethod
     def blank_question_is_none(cls, value: str | None) -> str | None:
-        return value or None
+        return value.strip() or None if value else None
 
     @model_validator(mode="after")
     def require_at_least_one_input(self) -> "AnalysisRequest":
@@ -57,9 +58,50 @@ class ChatRequest(SchemaBase):
     patient_id: str | None = None
 
 
+class MedicalQAInformationSource(str, Enum):
+    """Information categories that may support a Medical Q&A answer."""
+
+    PATIENT_RECORD = "patient_record"
+    ANALYSIS_REPORT = "analysis_report"
+    MEDICAL_KNOWLEDGE = "medical_knowledge"
+    MODEL_OUTPUT = "model_output"
+
+
+class MedicalQAOutput(SchemaBase):
+    """Structured LLM output for a Medical Q&A response."""
+
+    answer: str = Field(min_length=1)
+    information_sources: list[MedicalQAInformationSource] = Field(
+        default_factory=list
+    )
+    cited_source_ids: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+    @field_validator("limitations", mode="before")
+    @classmethod
+    def normalize_limitations(cls, value):
+        if value is None:
+            return []
+
+        if isinstance(value, str):
+            lines = value.splitlines()
+            return [
+                line.strip().lstrip("-•* ").strip()
+                for line in lines
+                if line.strip()
+            ]
+
+        return value
+
+
 class ChatResponse(SchemaBase):
     question: str
     answer: str | None = None
+    information_sources: list[MedicalQAInformationSource] = Field(
+        default_factory=list
+    )
+    cited_source_ids: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     passages: list[RetrievedPassage] = Field(default_factory=list)
     sources: list[SourceReference] = Field(default_factory=list)
     patient_summary: str | None = None

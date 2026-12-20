@@ -37,6 +37,11 @@ class Settings(BaseSettings):
     use_llm_polishing: bool = False
     use_llm_medical_qa: bool = False
 
+    # Redis cache configuration
+    redis_url: str = "redis://localhost:6379/0"
+    medical_qa_cache_enabled: bool = True
+    medical_qa_cache_ttl: int = 3600
+
     # RAG configuration
     chroma_path: str = "data/chroma"
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"

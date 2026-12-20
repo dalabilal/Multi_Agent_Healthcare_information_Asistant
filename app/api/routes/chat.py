@@ -6,7 +6,11 @@ from fastapi import APIRouter, HTTPException
 from app.agents.evidence_agent import run_evidence_agent
 from app.agents.medical_knowledge_agent import run_medical_knowledge_agent
 from app.agents.report_agent import build_patient_summary
-from app.schemas.analysis import ChatRequest, ChatResponse
+from app.schemas.analysis import (
+    ChatRequest,
+    ChatResponse,
+    MedicalQAInformationSource,
+)
 from app.schemas.knowledge import RetrievedPassage
 from app.services import analysis_service
 from app.services.medical_qa import generate_medical_answer
@@ -92,7 +96,7 @@ def build_report_context(report: FinalReport | None) -> str | None:
 
 @router.post("", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
-    """Answer a medical question using verified passages and optional patient context."""
+    """Answer a question using verified passages and optional patient context."""
 
     patient_summary = None
     report_context = None
@@ -111,7 +115,7 @@ def chat(request: ChatRequest) -> ChatResponse:
         latest_report = get_latest_report_for_patient(request.patient_id)
         report_context = build_report_context(latest_report)
 
-    # Step 1: Retrieve passages from the medical knowledge base.
+    # Step 1: Retrieve medical knowledge passages.
     knowledge = run_medical_knowledge_agent(request.question)
 
     if knowledge.status == AgentStatus.FAILED:
@@ -121,7 +125,7 @@ def chat(request: ChatRequest) -> ChatResponse:
             detail="The knowledge base is unavailable.",
         )
 
-    # Step 2: Verify the retrieved passages using the Evidence Agent.
+    # Step 2: Verify retrieved passages.
     evidence = run_evidence_agent(
         {"medical_knowledge_agent": knowledge}
     )
@@ -132,42 +136,97 @@ def chat(request: ChatRequest) -> ChatResponse:
         if item["is_supported"]
     }
 
-    passages = [
+    verified_passages = [
         RetrievedPassage.model_validate(passage)
         for passage in knowledge.result["passages"]
         if passage["text"] in verified_claims
     ]
 
-    # Step 3: Generate an answer using verified passages and optional
-    # patient-specific context.
-    answer = generate_medical_answer(
+    # Step 3: Generate the structured answer.
+    qa_output = generate_medical_answer(
         question=request.question,
-        passages=passages,
+        passages=verified_passages,
         patient_context=patient_summary,
         report_context=report_context,
     )
 
-    # Step 4: Preserve a useful response if evidence or LLM is unavailable.
-    if not passages:
-        note = "No supporting passage was found for this question."
-    elif answer:
+    if qa_output is None:
         note = (
-            "The answer was generated using verified knowledge-base passages. "
-            "Patient information and report findings are used only as context. "
-            "Review the listed sources. This is not medical advice."
+            "No supporting passage was found for this question, "
+            "or an AI-generated answer is currently unavailable. "
+            "Review the available patient context and verified sources. "
+            "This is not medical advice."
+        )
+
+        return ChatResponse(
+            question=request.question,
+            answer=None,
+            passages=[],
+            sources=[],
+            patient_summary=patient_summary,
+            note=note,
+        )
+
+    # Step 4: Only return passages actually cited by the answer.
+    cited_source_ids = set(qa_output.cited_source_ids)
+
+    cited_passages = [
+        passage
+        for passage in verified_passages
+        if passage.source_id in cited_source_ids
+    ]
+
+    cited_source_ids = {
+        passage.source_id for passage in cited_passages
+    }
+
+    # Keep only medical knowledge citations that still have a
+    # corresponding verified passage.
+    final_cited_ids = [
+        source_id
+        for source_id in qa_output.cited_source_ids
+        if source_id in cited_source_ids
+    ]
+
+    information_sources = list(qa_output.information_sources)
+
+    if not final_cited_ids:
+        information_sources = [
+            source
+            for source in information_sources
+            if source != MedicalQAInformationSource.MEDICAL_KNOWLEDGE
+        ]
+
+    # Evidence-agent references are returned only when the answer
+    # actually uses verified medical knowledge.
+    source_references = (
+        evidence.sources
+        if final_cited_ids
+        else []
+    )
+
+    if cited_passages:
+        note = (
+            "The answer uses the information categories listed below. "
+            "Medical citations refer only to verified passages. "
+            "Patient records and model outputs are not medical diagnoses. "
+            "This is not medical advice."
         )
     else:
         note = (
-            "Verified passages were retrieved, but an AI-generated answer "
-            "is currently unavailable. Review the passages and their sources. "
+            "The answer uses available patient or report information. "
+            "No verified medical passage was cited. "
             "This is not medical advice."
         )
 
     return ChatResponse(
         question=request.question,
-        answer=answer,
-        passages=passages,
-        sources=evidence.sources,
+        answer=qa_output.answer,
+        information_sources=information_sources,
+        cited_source_ids=final_cited_ids,
+        limitations=qa_output.limitations,
+        passages=cited_passages,
+        sources=source_references,
         patient_summary=patient_summary,
         note=note,
     )

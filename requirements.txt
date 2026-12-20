@@ -6,6 +6,7 @@ langgraph
 langchain-openrouter
 httpx
 python-multipart
+redis>=5,<7
 
 # RAG
 langchain-core
@@ -16,8 +17,9 @@ sentence-transformers
 chromadb
 
 # Computer Vision and Deep Learning
-torch==2.15.0
-torchvision==0.29.2
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0+cpu
+torchvision==0.29.2+cpu
 torchxrayvision==1.5.7
 matplotlib
 

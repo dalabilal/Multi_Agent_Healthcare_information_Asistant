@@ -14,3 +14,18 @@ class PatientCreate(SchemaBase):
     allergies: list[str] = Field(default_factory=list)
     lab_results: list[LabResult] = Field(default_factory=list)
     medical_history: list[str] = Field(default_factory=list)
+
+
+class PatientUpdate(SchemaBase):
+    """Request body for PATCH /patients/{id}. Only supplied fields change.
+
+    The patient_id can never be changed.
+    """
+
+    full_name: str | None = Field(default=None, min_length=1, max_length=150)
+    age: int | None = Field(default=None, ge=0, le=130)
+    sex: str | None = None
+    medical_conditions: list[str] | None = None
+    medications: list[str] | None = None
+    allergies: list[str] | None = None
+    medical_history: list[str] | None = None

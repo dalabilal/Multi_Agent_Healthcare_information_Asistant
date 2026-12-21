@@ -27,3 +27,18 @@ def resolve_upload(file_id: str, allowed_suffixes: set[str]) -> Path | None:
             return path
 
     return None
+
+
+def delete_upload(file_id: str) -> None:
+    """Remove a stored upload (no error if it is already gone)."""
+    if not _FILE_ID.fullmatch(file_id):
+        return
+    for path in Path(settings.upload_dir).glob(f"{file_id}.*"):
+        path.unlink(missing_ok=True)
+
+
+def find_upload(file_id: str) -> Path | None:
+    """Locate a stored upload regardless of its suffix."""
+    if not _FILE_ID.fullmatch(file_id):
+        return None
+    return next(Path(settings.upload_dir).glob(f"{file_id}.*"), None)

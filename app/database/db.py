@@ -3,6 +3,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from app.config import settings
+from app.database.migrations import migrate
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS patients (
@@ -35,7 +36,7 @@ CREATE TABLE IF NOT EXISTS reports (
 @contextmanager
 def get_connection():
     """Open a SQLite connection, commit on success, always close."""
-    conn = sqlite3.connect(settings.database_path)
+    conn = sqlite3.connect(settings.database_path, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     try:
@@ -49,7 +50,14 @@ def get_connection():
 
 
 def init_db() -> None:
-    """Create the database file and tables if they do not exist."""
+    """Create the database file, base tables and apply pending migrations."""
     Path(settings.database_path).parent.mkdir(parents=True, exist_ok=True)
-    with get_connection() as conn:
+
+    conn = sqlite3.connect(settings.database_path)
+    try:
         conn.executescript(SCHEMA)
+        conn.commit()
+    finally:
+        conn.close()
+
+    migrate(settings.database_path)

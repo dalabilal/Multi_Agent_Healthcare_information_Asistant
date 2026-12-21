@@ -96,41 +96,42 @@ def test_history_agent_skips_document_with_different_patient_id():
     assert output.result["uncertain_items"][0]["value"] == "TEST-002"
 
 
-def test_history_agent_skips_document_without_patient_id_for_known_patient():
+def test_history_agent_links_document_without_patient_id_to_selected_patient():
+    """A document needs no Patient ID: it is linked to the selected patient,
+    and the identity is recorded as not independently verified."""
     document = {
         "document_id": "doc-004",
-        "medications": [
-            {"value": "Unverified Medication", "source_page": 1}
-        ],
-        "conditions": [
-            {"value": "Unverified Condition", "source_page": 1}
-        ],
-        "lab_values": [
-            {
-                "name": "Glucose",
-                "value": "150",
-                "unit": "mg/dL",
-                "source_page": 1,
-            }
-        ],
+        "medications": [{"value": "Metformin 500 mg", "source_page": 1}],
+        "conditions": [{"value": "Unverified Condition", "source_page": 1}],
+        "lab_values": [],
     }
 
     output = run_patient_history_agent(
-        {
-            "patient_id": "TEST-001",
-            "medications": ["Aspirin"],
-        },
-        [document],
+        {"patient_id": "TEST-001", "medications": ["Aspirin"]}, [document]
     )
 
     profile = output.result["patient_profile"]
-
-    assert profile["patient_id"] == "TEST-001"
-    assert profile["medications"] == ["Aspirin"]
-    assert profile["medical_conditions"] == []
-    assert profile["lab_results"] == []
+    assert profile["patient_id"] == "TEST-001"  # never changed by a document
+    assert "Metformin 500 mg" in profile["medications"]
 
     uncertain = output.result["uncertain_items"]
-    assert len(uncertain) == 1
     assert uncertain[0]["field"] == "patient_id"
     assert uncertain[0]["document_id"] == "doc-004"
+    assert "not independently verified" in uncertain[0]["reason"]
+
+
+def test_acknowledged_mismatched_document_is_merged_but_id_is_not_changed():
+    document = {
+        "document_id": "doc-005",
+        "patient_id": {"value": "OTHER-9", "source_page": 1},
+        "medications": [{"value": "Aspirin 81 mg", "source_page": 1}],
+    }
+
+    blocked = run_patient_history_agent({"patient_id": "TEST-001"}, [document])
+    assert "Aspirin 81 mg" not in blocked.result["patient_profile"]["medications"]
+
+    allowed = run_patient_history_agent(
+        {"patient_id": "TEST-001"}, [document], acknowledged_document_ids={"doc-005"}
+    )
+    assert "Aspirin 81 mg" in allowed.result["patient_profile"]["medications"]
+    assert allowed.result["patient_profile"]["patient_id"] == "TEST-001"

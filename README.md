@@ -86,6 +86,19 @@ The X-ray weights download automatically from GitHub on first use (cached in `~/
 ### Docker
 `docker compose up --build` starts the API on :8000 with a volume for `data/`. (Frontend is run with npm as above.)
 
+### Access from another device (Tailscale)
+1. Install [Tailscale](https://tailscale.com/download) on both machines and share the server machine.
+2. On the server, add the UI address to `.env`:
+   `CORS_ORIGINS=["http://localhost:3000","http://<tailscale-ip>:3000"]`
+3. Start the API on all interfaces:
+   `uvicorn app.main:app --host 0.0.0.0 --port 8000` (Docker already does this).
+4. Start the UI pointing at the server:
+   `REACT_APP_API_URL=http://<tailscale-ip>:8000 npm start`
+   (PowerShell: `$env:REACT_APP_API_URL="http://<tailscale-ip>:8000"; npm start`)
+5. From the other device, open `http://<tailscale-ip>:3000`.
+
+The app has no login, so share it only through a private network like Tailscale, never through a public link.
+
 ### Data you must provide (not in the repository)
 - **Drug interaction database** (Kaggle DrugBank interaction dataset): put the CSV files in
   `data/drug_interactions/raw/`. The app builds `data/drug_interactions/processed/drug_interactions.db` automatically on

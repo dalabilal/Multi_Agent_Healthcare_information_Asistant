@@ -92,6 +92,9 @@ export default function OverviewTab({ patientId, version, onPatientUpdated, onOp
           <dl className="kv">
             <dt>Name</dt><dd>{p.full_name || "—"}</dd>
             <dt>Patient ID</dt><dd><code>{p.patient_id}</code></dd>
+            <dt>ID number</dt><dd>{p.national_id_masked
+              ? <><code>{p.national_id_masked}</code> <span className="muted">({p.id_type === "passport" ? "Passport" : "National ID"})</span></>
+              : "—"}</dd>
             <dt>Age / sex</dt><dd>{[p.age != null ? `${p.age} years` : null, p.sex].filter(Boolean).join(", ") || "—"}</dd>
             <dt>Files</dt><dd>{ov.file_counts.documents} document(s), {ov.file_counts.xrays} X-ray(s)</dd>
           </dl>

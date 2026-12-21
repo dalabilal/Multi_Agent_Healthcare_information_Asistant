@@ -13,7 +13,7 @@ from app.services import (
     patient_file_service,
 )
 from app.services.patient_context import get_latest_report_for_patient
-from app.services.patient_service import get_patient
+from app.services.patient_service import get_patient, get_patient_record
 
 
 def _latest_labs(patient_id: str) -> list[dict[str, Any]]:
@@ -121,7 +121,9 @@ def get_overview(patient_id: str) -> dict[str, Any] | None:
     ]
 
     return {
-        "patient": profile.model_dump(mode="json"),
+        "patient": (
+            get_patient_record(patient_id) or profile
+        ).model_dump(mode="json"),
         "file_counts": {
             "documents": sum(f["kind"] == "document" for f in files),
             "xrays": sum(f["kind"] == "xray" for f in files),

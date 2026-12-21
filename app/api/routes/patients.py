@@ -4,7 +4,7 @@ from fastapi import (
 from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.analysis import PatientAnalysisRequest, RunStatusResponse
-from app.schemas.patient import PatientCreate, PatientUpdate
+from app.schemas.patient import PatientCreate, PatientResponse, PatientUpdate
 from app.services import (
     analysis_service,
     change_detection,
@@ -16,7 +16,11 @@ from app.services import (
     timeline_service,
 )
 from app.services.file_store import find_upload
-from app.services.patient_service import DuplicatePatientError
+from app.services.patient_service import (
+    DuplicatePatientError,
+    IdentityExistsError,
+    InvalidIdentityError,
+)
 from shared.schemas import PatientProfile
 
 router = APIRouter(prefix="/patients", tags=["patients"])
@@ -32,14 +36,33 @@ def _require_patient(patient_id: str) -> PatientProfile:
 # ------------------------------------------------------------ patients
 
 
-@router.post("", response_model=PatientProfile, status_code=status.HTTP_201_CREATED)
+def _identity_error(error: Exception) -> HTTPException:
+    if isinstance(error, IdentityExistsError):
+        return HTTPException(
+            status_code=409,
+            detail={
+                "code": "identity_exists",
+                "message": "A patient with this identity number already exists.",
+                "existing_patient_id": error.existing_id,
+            },
+        )
+    return HTTPException(status_code=422, detail={"code": "invalid_identity", "message": str(error)})
+
+
+@router.post("", response_model=PatientResponse, status_code=status.HTTP_201_CREATED)
 def create_patient(
     payload: PatientCreate,
     confirm_duplicate: bool = Query(False, description="Create even if a patient with the same name, age and sex exists."),
-) -> PatientProfile:
-    """Register a patient. The permanent patient_id is generated here, once."""
+) -> PatientResponse:
+    """Register a patient. The permanent patient_id is generated here, once.
+
+    An identity number (national ID / passport) is optional; when given it must
+    be unique, and ``confirm_duplicate`` cannot override that.
+    """
     try:
         return patient_service.create_patient(payload, allow_duplicate=confirm_duplicate)
+    except (IdentityExistsError, InvalidIdentityError) as error:
+        raise _identity_error(error)
     except DuplicatePatientError as error:
         raise HTTPException(
             status_code=409,
@@ -51,21 +74,29 @@ def create_patient(
         )
 
 
-@router.get("", response_model=list[PatientProfile])
+@router.get("", response_model=list[PatientResponse])
 def list_patients(
-    search: str | None = Query(None, description="Name or patient ID (partial match)."),
-) -> list[PatientProfile]:
+    search: str | None = Query(
+        None, description="Name or patient ID (partial match), or a full identity number."
+    ),
+) -> list[PatientResponse]:
     return patient_service.list_patients(search)
 
 
-@router.get("/{patient_id}", response_model=PatientProfile)
-def get_patient(patient_id: str) -> PatientProfile:
-    return _require_patient(patient_id)
+@router.get("/{patient_id}", response_model=PatientResponse)
+def get_patient(patient_id: str) -> PatientResponse:
+    patient = patient_service.get_patient_record(patient_id)
+    if patient is None:
+        raise HTTPException(status_code=404, detail="Patient not found")
+    return patient
 
 
-@router.patch("/{patient_id}", response_model=PatientProfile)
-def update_patient(patient_id: str, payload: PatientUpdate) -> PatientProfile:
-    updated = patient_service.update_patient(patient_id, payload)
+@router.patch("/{patient_id}", response_model=PatientResponse)
+def update_patient(patient_id: str, payload: PatientUpdate) -> PatientResponse:
+    try:
+        updated = patient_service.update_patient(patient_id, payload)
+    except (IdentityExistsError, InvalidIdentityError) as error:
+        raise _identity_error(error)
     if updated is None:
         raise HTTPException(status_code=404, detail="Patient not found")
     return updated

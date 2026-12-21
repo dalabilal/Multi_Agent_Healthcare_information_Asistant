@@ -1,6 +1,10 @@
+from typing import Literal
+
 from pydantic import Field
 
-from shared.schemas import LabResult, SchemaBase
+from shared.schemas import LabResult, PatientProfile, SchemaBase
+
+IdType = Literal["national_id", "passport"]
 
 
 class PatientCreate(SchemaBase):
@@ -9,6 +13,8 @@ class PatientCreate(SchemaBase):
     full_name: str | None = Field(default=None, min_length=1, max_length=150)
     age: int | None = Field(default=None, ge=0, le=130)
     sex: str | None = None
+    id_type: IdType | None = None
+    national_id: str | None = Field(default=None, max_length=40)
     medical_conditions: list[str] = Field(default_factory=list)
     medications: list[str] = Field(default_factory=list)
     allergies: list[str] = Field(default_factory=list)
@@ -25,7 +31,16 @@ class PatientUpdate(SchemaBase):
     full_name: str | None = Field(default=None, min_length=1, max_length=150)
     age: int | None = Field(default=None, ge=0, le=130)
     sex: str | None = None
+    id_type: IdType | None = None
+    national_id: str | None = Field(default=None, max_length=40)
     medical_conditions: list[str] | None = None
     medications: list[str] | None = None
     allergies: list[str] | None = None
     medical_history: list[str] | None = None
+
+
+class PatientResponse(PatientProfile):
+    """A patient as returned by the API: the identity number only masked."""
+
+    id_type: IdType | None = None
+    national_id_masked: str | None = None

@@ -288,6 +288,24 @@ def _migration_1(conn: sqlite3.Connection) -> None:
         )
 
 
+_MIGRATION_2_SQL = """
+ALTER TABLE patients ADD COLUMN id_type     TEXT;
+ALTER TABLE patients ADD COLUMN national_id TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_patients_identity
+    ON patients (id_type, national_id)
+    WHERE national_id IS NOT NULL;
+"""
+
+
+def _migration_2(conn: sqlite3.Connection) -> None:
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(patients)")}
+    for statement in _split_statements(_MIGRATION_2_SQL):
+        column = re.match(r"ALTER TABLE patients ADD COLUMN (\w+)", statement)
+        if column and column.group(1) in columns:
+            continue  # already added (e.g. a partially upgraded copy)
+        conn.execute(statement)
+
+
 def _insert_event(conn: sqlite3.Connection, **values) -> None:
     import uuid
 
@@ -322,7 +340,7 @@ def _split_statements(script: str) -> list[str]:
     return [part.strip() for part in cleaned.split(";") if part.strip()]
 
 
-MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_migration_1]
+MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [_migration_1, _migration_2]
 LATEST_VERSION = len(MIGRATIONS)
 
 

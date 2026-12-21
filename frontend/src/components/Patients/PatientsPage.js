@@ -33,7 +33,7 @@ export default function PatientsPage({ onSelect, onAdd }) {
         <input
           type="search"
           aria-label="Search patients by name or ID"
-          placeholder="Search by name or patient ID"
+          placeholder="Search by name, patient ID or full ID number"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

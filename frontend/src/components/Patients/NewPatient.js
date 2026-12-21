@@ -16,7 +16,12 @@ export default function NewPatient({ onBack, onCreated }) {
       const patient = await api.createPatient(payload, confirm);
       onCreated(patient);
     } catch (e) {
-      if (e.status === 409 && e.code === "possible_duplicate") {
+      if (e.status === 409 && e.code === "identity_exists") {
+        setDuplicate(null);
+        setError({
+          message: `A patient with this ID number is already registered (${e.detail.existing_patient_id}). Open that patient instead of creating a new one.`,
+        });
+      } else if (e.status === 409 && e.code === "possible_duplicate") {
         setDuplicate({ payload, ids: e.detail.existing_patient_ids || [], message: e.message });
       } else {
         setError(e);

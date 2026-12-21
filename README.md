@@ -1,91 +1,69 @@
-# Multi-Agent Healthcare Information Assistant
+# HealthSync: Multi-Agent Healthcare Information Assistant
 
-Patient-centred decision support built on FastAPI, LangGraph and React. Clinicians register a patient,
-upload that patient's reports and chest X-rays, run a multi-agent analysis, and review the results over
-time. **It is research / educational decision support, not a medical device and not a diagnosis.**
+> Graduation project for the **AI Engineer Internship at Cellula Technologies**.
 
-## Workflow
+HealthSync organizes a patient's medical files into one reviewable picture. You upload PDF reports, scanned documents
+and chest X-rays to a patient's profile. A team of specialized AI agents then reads them, checks medication
+interactions, scores the X-ray with a deep-learning model and produces a consolidated, source-linked PDF report.
 
-1. **Patients** – create a patient (a permanent `pat_<12 hex>` ID is generated once and never changes), search
-   by name or ID, open the profile.
-2. **Upload inside the profile** – every file is linked to the selected patient by URL, never by file content.
-   A Patient ID printed in a document is only optional metadata:
-   - no ID in the document → accepted, identity marked *not independently verified*;
-   - same ID → marked verified;
-   - **different ID → warning that blocks analysis** until you confirm the file belongs to this patient or remove it.
-     The file is never silently re-assigned.
-3. **Validate, then analyse** – `POST /patients/{id}/validate` lists warnings, blocking files, duplicates and what
-   will be analysed. Each run gets a unique `run_id`; earlier analyses are never overwritten.
-4. **Review** – Case Overview (current vs historical medications), Timeline, detected Changes (proposals you
-   accept or dismiss), Evidence Explorer (View Source highlights the text on the source page), X-ray pipeline with
-   Grad-CAM, Drug Interactions, Smart Medical Chat, and a professional PDF report.
+> ⚠️ **Disclaimer:** this is a research and educational decision-support tool. It is **not** a medical device,
+> it does **not** diagnose, and it never advises starting or stopping a medicine. Always confirm results with a clinician.
 
-## Agents
+---
 
-`document_agent` (text, OCR, rule-based extraction) → `patient_history_agent` + `drug_interaction_agent`;
-`xray_agent` (DenseNet121 `densenet121-res224-all` + Grad-CAM); `evidence_agent`; `report_agent`.
-The former *Medical Knowledge Agent* was **replaced** by Smart Medical Chat (below); Redis (used only by its cache)
-was removed.
+## Features
 
-### Smart Medical Chat (floating chat bubble)
-One chat, two kinds of questions:
-- **About the open patient** ("What medicines does the patient take?", "Compare the glucose results") – facts are
-  looked up deterministically in that patient's records only; the LLM (if `OPENROUTER_API_KEY` is set) rewrites them as
-  friendly Markdown and its text is rejected if it adds any number or citation not in the facts.
-- **General medical questions** ("What are the symptoms of pneumonia?", "Is there an interaction between X and Y?") –
-  answered **only from documented sources**: the bundled MedlinePlus notes (`app/rag/knowledge_base`), live MedlinePlus
-  and FDA drug-label lookups (`MEDICAL_SOURCES_ONLINE=true`), and the drug-interaction dataset. Every statement carries a
-  numbered, clickable source; if no source is found the chat says so. Arabic questions are supported when the LLM is on.
-General medical questions **require the LLM**: if it is not configured or unreachable the chat shows a clear red error
-(`status: llm_unavailable`) instead of guessing; `GET /chat/status` reports whether the AI is configured and really responding.
-Questions that are neither about the patient nor medical get a friendly "I only help with medical topics" reply, and asking
-the same question again (or "explain again") makes the assistant change its wording.
-Follow-up questions are understood in context ("and her allergies?", "why?"). Identical LLM and source lookups are cached
-(**Redis** when `REDIS_URL` is set — `docker compose` starts one — otherwise an in-memory cache); cache keys contain the patient
-facts, so changed records are never answered from stale text, and re-asking a question re-words it instead of replaying the cache.
-It never diagnoses or advises starting/stopping medicines.
+- **Patient management**: every patient gets a permanent system ID (`pat_…`), and an optional national ID or passport
+  number prevents duplicate registrations (stored separately and shown masked).
+- **Document understanding**: text from digital PDFs (PyMuPDF), OCR for scanned pages (Tesseract, English + Arabic),
+  and rule-based extraction of medications, allergies, conditions, lab results and dates, each linked to its page.
+- **Chest X-ray analysis**: pretrained DenseNet121 (TorchXRayVision) gives 18 finding scores, with Grad-CAM heatmaps.
+- **Drug interaction check**: every medication pair is checked against a DrugBank-derived dataset, with three honest
+  states: `interaction_found`, `no_interaction_found` and `not_evaluated`.
+- **Evidence verification**: every claim is re-checked against its source before it reaches the report.
+- **Change detection and timeline**: new or changed labs and medications become proposals to accept or dismiss.
+- **Smart Medical Chat**: answers questions about the open patient from their records, and general medical
+  questions from cited sources (RAG with ChromaDB, MedlinePlus and openFDA).
+- **PDF report**: one consolidated report with patient overview, findings, interactions, X-ray results, evidence and limitations.
 
-### Design rules enforced in code
-- Facts come from deterministic database lookups; an LLM (optional) may only rephrase retrieved excerpts and its
-  output is validated against them.
-- Extraction never guesses: dose, frequency and route are separate fields; IDs, filenames and headings are never
-  medications; a lab reference range and abnormal flag appear **only if the document states the range**.
-- Drug interactions have three states: `interaction_found`, `no_interaction_found`, `not_evaluated`. Missing data
-  is never reported as safe. Each pair is evaluated once and "Losartan" equals "Losartan 50 mg once daily".
-- A changed lab value or medication is a *proposal* for review, never a diagnosis; only an explicit accept changes the profile.
-- X-ray scores are model outputs, not diagnoses or calibrated probabilities. Pipeline stages show what actually ran.
+---
 
-## API (main routes)
+## Architecture
 
-| Area | Routes |
-|---|---|
-| Patients | `POST/GET /patients` (`?search=`), `GET/PATCH/DELETE /patients/{id}` (409 `possible_duplicate`, retry with `?confirm_duplicate=true`) |
-| Files | `POST/GET /patients/{id}/files`, `GET …/files/{fid}`, `…/content`, `…/pages/{n}/image?highlight=`, `POST …/acknowledge-identity`, `DELETE …/files/{fid}` |
-| Analysis | `POST /patients/{id}/validate`, `POST /patients/{id}/analyses` (202; 409 on blocking files), `GET …/analyses[/{run_id}]`, `GET /analysis/{run_id}/status`, `GET /analysis/{run_id}/artifacts/{name}` |
-| Views | `GET /patients/{id}/overview`, `/timeline?order=asc\|desc`, `/changes`, `POST …/changes/{cid}/resolve`, `/evidence?category=&verification=` |
-| Chat | `POST /patients/{id}/chat` (patient-scoped; `/chat` requires a `patient_id`) |
-| Reports | `GET /reports/{id}`, `GET /reports/{id}/pdf` |
-
-Interactive docs: `http://127.0.0.1:8000/docs`. The legacy `/analysis/run` endpoint is kept.
-
-## Run locally
-
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt            # installs torch, torchxrayvision, pymupdf, reportlab, …
-cp .env.example .env                        # add OPENROUTER_API_KEY only if you want optional LLM features
-uvicorn app.main:app --reload               # API on :8000
-
-cd frontend && npm install && npm start     # UI on :3000 (REACT_APP_API_URL defaults to http://127.0.0.1:8000)
+```mermaid
+flowchart LR
+    UI[React frontend] -->|REST / JSON| API[FastAPI backend]
+    API --> WF[LangGraph workflow]
+    API --> CHAT[Smart Medical Chat]
+    WF --> SUP[Supervisor]
+    SUP --> XR[X-ray agent]
+    SUP --> DOC[Document agent]
+    DOC --> HIS[Patient History agent]
+    DOC --> DRG[Drug Interaction agent]
+    XR --> EV[Evidence agent]
+    HIS --> EV
+    DRG --> EV
+    EV --> REP[Report + PDF]
+    API --- DB[(SQLite)]
+    CHAT --- KB[(ChromaDB knowledge base)]
+    DRG --- DDB[(Drug interaction DB)]
 ```
 
-OCR for scanned PDFs needs the **Tesseract** binary (`apt install tesseract-ocr`, optionally `tesseract-ocr-ara`).
-Without it, scanned PDFs raise a *blocking* `ocr_unavailable` warning instead of silently returning nothing.
-The X-ray weights download automatically from GitHub on first use (cached in `~/.torchxrayvision`).
+The **Supervisor** runs only the agents that have input; the others are marked `skipped` with a reason.
+The X-ray and Document agents run in parallel. All agents share one workflow state, and each one reports its status
+(`completed`, `skipped` or `failed`) and execution time live to the UI.
 
-### Docker
-`docker compose up --build` starts the API on :8000 with a volume for `data/`. (Frontend is run with npm as above.)
+| Agent            | Responsibility                                                                |
+| ---------------- | ----------------------------------------------------------------------------- |
+| Supervisor       | Plans which agents run based on the available inputs                          |
+| Document         | PDF text / OCR, then structured medical facts with page references            |
+| X-ray            | Preprocessing, DenseNet121 inference (18 scores), Grad-CAM                    |
+| Patient History  | Merges saved profile with document facts (only from safely matched documents) |
+| Drug Interaction | Normalizes medication names and checks every pair once                        |
+| Evidence         | Verifies each claim against its cited source                                  |
+| Report           | Builds the final report (optional LLM summary that may not add facts)         |
 
+<<<<<<< HEAD
 ### Access from another device (Tailscale)
 1. Install [Tailscale](https://tailscale.com/download) on both machines and share the server machine.
 2. On the server, add the UI address to `.env`:
@@ -106,42 +84,161 @@ The app has no login, so share it only through a private network like Tailscale,
   (two drug-name columns) is required. Without it only the small curated list is available and most pairs are
   honestly reported as `not_evaluated`.
 - **Knowledge base index** (legacy RAG module only): `python scripts/build_knowledge_base.py`.
+=======
+---
+>>>>>>> a29861eca8605d10ee286e4d9ceec704d39cd62b
 
-## Database, migrations and backups
+## Tech stack
 
-SQLite, versioned with `PRAGMA user_version`. On start-up `init_db()` applies pending migrations in a transaction;
-**before migrating a database that contains data, a consistent copy is written next to it as
-`<db>.bak-v<N>-<timestamp>`**. Migration 1 is additive only (new tables `patient_files`, `run_files`, `run_agents`,
-`extracted_findings`, `detected_changes`, `timeline_events`, new columns, indexes, back-filled names and timeline
-events); existing patients, runs and reports are preserved. Deleting a patient removes its files, runs, reports,
-findings, changes, timeline events and stored images; a file that was used in an analysis cannot be deleted (409)
-so saved reports stay traceable.
+| Area                | Tools                                                                           |
+| ------------------- | ------------------------------------------------------------------------------- |
+| Backend             | Python 3.12, FastAPI, Pydantic, SQLite                                          |
+| Orchestration       | LangGraph                                                                       |
+| Frontend            | React 19, JavaScript                                                            |
+| Documents           | PyMuPDF, Tesseract OCR (pytesseract)                                            |
+| Computer vision     | PyTorch, TorchXRayVision (DenseNet121 `densenet121-res224-all`), Grad-CAM       |
+| Knowledge / RAG     | ChromaDB, `all-MiniLM-L6-v2` embeddings, keyword fallback, MedlinePlus, openFDA |
+| LLM (optional)      | OpenRouter                                                                      |
+| Reports and caching | ReportLab, Redis (or in-memory)                                                 |
+| Deployment          | Docker, Docker Compose                                                          |
 
-Manual backup (safe while the API runs):
-```bash
-python -m scripts.backup_database --output-dir backups --include-files
+---
+
+## Project structure
+
 ```
-Restore: stop the API, copy the `.db` backup over `DATABASE_PATH`, extract the archives into `UPLOAD_DIR` / `ARTIFACT_DIR`.
-
-## Configuration (environment variables)
-`DATABASE_PATH`, `UPLOAD_DIR`, `ARTIFACT_DIR`, `CHROMA_PATH`, `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`,
-`USE_LLM_POLISHING`, `USE_LLM_MEDICAL_QA`, `MEDICAL_SOURCES_ONLINE`, `MEDICAL_SOURCES_TIMEOUT`, `REDIS_URL`, `CACHE_TTL_SECONDS`, `CORS_ORIGINS`. Never commit `.env`.
-
-## Tests
-```bash
-python -m pytest -q                         # backend + 18-step integration scenario
-cd frontend && CI=true npm test -- --watchAll=false && npm run build
+├── app/
+│   ├── api/routes/      # REST endpoints (patients, analysis, reports, chat)
+│   ├── workflows/       # LangGraph state, nodes and graph
+│   ├── agents/          # Supervisor + specialized agents
+│   ├── documents/       # PDF reading, OCR, information extraction
+│   ├── cv/              # X-ray model, preprocessing, inference, Grad-CAM
+│   ├── drugs/           # Medication normalizer, interaction lookup, dataset builder
+│   ├── rag/             # Knowledge base, chunking, embeddings, ChromaDB
+│   ├── services/        # Business logic (files, analysis, chat, timeline, PDF, …)
+│   ├── database/        # SQLite connection and versioned migrations
+│   └── main.py          # FastAPI app
+├── shared/schemas.py    # Shared data models used by all agents
+├── frontend/            # React app
+├── scripts/             # Build drug DB / knowledge base, backups
+├── tests/               # Backend tests
+├── Dockerfile
+└── docker-compose.yml
 ```
-Tests never depend on files in `data/`: a synthetic DrugBank-shaped database and a synthetic X-ray image are generated
-by fixtures (clearly labelled test data; they verify plumbing, not clinical quality). See `docs/VALIDATION_REPORT.md`
-for what was and was not verified.
 
+---
 
-## Retrieval (RAG): ChromaDB + keyword fallback
+## Getting started
 
-General medical questions use **hybrid retrieval** over the curated knowledge base (`app/rag/knowledge_base`):
-1. **ChromaDB** semantic search (HuggingFace `all-MiniLM-L6-v2` embeddings). The index is built automatically on first use into `CHROMA_PATH` (or run `python scripts/build_knowledge_base.py`). The model is downloaded once from huggingface.co.
-2. **Keyword search** adds matches Chroma missed and is the automatic fallback if the model or Chroma is unavailable.
+### Prerequisites
 
-Then MedlinePlus / openFDA / the interaction dataset are added, and the LLM answers only from these sources with validated `[n]` citations.
-Settings: `USE_VECTOR_STORE`, `VECTOR_MAX_DISTANCE`. Tested with a real Chroma store and a small test embedder; the real HuggingFace model was not downloadable in the build sandbox.
+- Python 3.12+ and Node.js 18+
+- [Tesseract OCR](https://github.com/tesseract-ocr/tesseract), including the Arabic language pack if you need Arabic OCR
+- _(Optional)_ an [OpenRouter](https://openrouter.ai) API key for the chat's general medical answers and LLM summaries
+
+### 1. Backend
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # Windows: copy .env.example .env
+uvicorn app.main:app --reload      # http://127.0.0.1:8000  (API docs: /docs)
+```
+
+The X-ray model weights download automatically on first use.
+
+### 2. Drug interaction data (not included in the repository)
+
+Put the Kaggle DrugBank interaction CSV files in `data/drug_interactions/raw/`. The database is built automatically
+on first use, or you can build it manually:
+
+```bash
+python scripts/build_drug_database.py
+```
+
+### 3. Frontend
+
+```bash
+cd frontend
+npm install
+npm start                          # http://localhost:3000
+```
+
+To use a backend on another machine, set `REACT_APP_API_URL` (for example `http://<server-ip>:8000`) before
+`npm start`, and add the frontend address to `CORS_ORIGINS` in `.env`.
+
+### Docker (backend + Redis)
+
+```bash
+docker compose up -d --build
+```
+
+Data is kept in the `app-data` volume. After changing the code, rebuild with `--build`.
+Never use `docker compose down -v`: it deletes the volumes and all saved patients.
+
+---
+
+## Configuration
+
+Main settings in `.env` (see `.env.example`):
+
+| Variable                                      | Purpose                                                   |
+| --------------------------------------------- | --------------------------------------------------------- |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`      | Optional LLM for chat answers and report summaries        |
+| `USE_LLM_MEDICAL_QA`, `USE_LLM_POLISHING`     | Turn LLM features on or off                               |
+| `MEDICAL_SOURCES_ONLINE`                      | Live MedlinePlus / openFDA lookups for the chat           |
+| `USE_VECTOR_STORE`                            | ChromaDB semantic search (keyword search is the fallback) |
+| `DATABASE_PATH`, `UPLOAD_DIR`, `ARTIFACT_DIR` | Storage locations                                         |
+| `REDIS_URL`                                   | Cache (in-memory when empty)                              |
+| `CORS_ORIGINS`                                | Allowed frontend addresses (JSON list)                    |
+
+Never commit your `.env` file.
+
+---
+
+## How to use
+
+1. **Create a patient**: name, age and sex, plus an optional ID number.
+2. **Upload files** in the patient's _Files_ tab: PDF reports or PNG/JPEG chest X-rays (max 10 MB).
+   Documents whose printed patient ID differs from the patient are blocked until you confirm or remove them.
+3. **Analyze**: watch each agent's progress live.
+4. **Review** the tabs: Overview, Timeline, Files, Analyses, Chest X-ray (with Grad-CAM), Medicine safety, Evidence
+   and What changed?
+5. **Download the PDF report**, or ask follow-up questions in the floating chat.
+
+---
+
+## Testing
+
+```bash
+python -m pytest -q
+cd frontend && CI=true npm test -- --watchAll=false
+```
+
+Tests use synthetic data only (a generated drug database and X-ray image). They verify the software, not clinical accuracy.
+
+---
+
+## Limitations
+
+- X-ray scores are model outputs: they are **not diagnoses** and not calibrated probabilities. The model was used
+  pretrained; it was not fine-tuned or formally evaluated in this project.
+- Grad-CAM shows where the model looked; it is an interpretability aid, not proof of a finding.
+- "No interaction found" does **not** mean a combination is safe: the dataset's coverage is incomplete.
+- Extraction is rule-based and English-oriented; OCR quality depends on the scan.
+- There is no user authentication yet: run it only on a trusted or private network.
+
+---
+
+## Acknowledgments
+
+- **Cellula Technologies**, for the AI Engineer Internship and project guidance
+- [TorchXRayVision](https://github.com/mlmed/torchxrayvision), for the pretrained chest X-ray models
+- DrugBank-derived interaction dataset (Kaggle)
+- [MedlinePlus](https://medlineplus.gov) and [openFDA](https://open.fda.gov), for medical reference content
+
+## Team
+
+- _Name_: Maymona Khanfar
+- _Name_: Dalah Al-Hashlamon

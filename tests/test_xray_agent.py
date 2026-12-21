@@ -1,9 +1,12 @@
+from pathlib import Path
 
 from app.agents.xray_agent import run_xray_agent
 from shared.schemas import AgentOutput, AgentStatus
 
 
-IMAGE_PATH = "data/samples/sample/images/00000013_005.png"
+from tests.sample_image import sample_image_path
+
+IMAGE_PATH = sample_image_path()
 
 
 def test_xray_agent_returns_agent_output():

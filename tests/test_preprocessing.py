@@ -4,7 +4,9 @@ from app.cv.preprocessing import preprocess_xray
 
 
 def test_preprocess_xray():
-    image_path = "data/samples/sample/images/00000013_005.png"
+    from tests.sample_image import sample_image_path
+
+    image_path = sample_image_path()
 
     image_tensor = preprocess_xray(image_path)
 

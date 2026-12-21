@@ -1,3 +1,4 @@
+from pathlib import Path
 
 import math
 
@@ -6,7 +7,9 @@ from app.cv.model import model
 from shared.schemas import XRayResult
 
 
-IMAGE_PATH = "data/samples/sample/images/00000013_005.png"
+from tests.sample_image import sample_image_path
+
+IMAGE_PATH = sample_image_path()
 
 
 def test_predict_xray_returns_xray_result():
@@ -43,7 +46,7 @@ def test_prediction_contains_model_metadata():
 
     assert results.model_name == "DenseNet121"
     assert results.model_version == "densenet121-res224-all"
-    assert results.image_id == "00000013_005.png"
+    assert results.image_id == Path(IMAGE_PATH).name
 
 
 def test_prediction_status_and_limitations():

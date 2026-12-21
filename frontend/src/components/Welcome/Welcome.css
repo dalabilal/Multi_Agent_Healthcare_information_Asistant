@@ -10,7 +10,7 @@
   background: var(--mint);
   padding: 8px 13px;
   border-radius: 30px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   letter-spacing: 1px;
   margin-bottom: 19px;
@@ -31,7 +31,7 @@
 
 .welcome-section > p {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.9;
   max-width: 580px;
 }
@@ -41,7 +41,7 @@
   align-items: center;
   gap: 8px;
   color: #4a8d7d;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   margin-top: 18px;
 }

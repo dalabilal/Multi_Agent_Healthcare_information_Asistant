@@ -42,7 +42,7 @@
 
 .brand h1 {
   font-family: 'Manrope', sans-serif;
-  font-size: 23px;
+  font-size: 24.5px;
   font-weight: 800;
   letter-spacing: -1px;
 }
@@ -52,7 +52,7 @@
 }
 
 .brand p {
-  font-size: 11px;
+  font-size: 12px;
   color: #afc4c9;
   margin-top: 3px;
 }
@@ -66,7 +66,7 @@
   border: 1px solid rgba(132, 224, 185, 0.22);
   border-radius: 30px;
   color: #a0e7c6;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -78,3 +78,7 @@
   box-shadow: 0 0 10px rgba(105, 214, 166, 0.6);
 }
 
+
+.status-offline { background: rgba(231, 120, 100, 0.15); border-color: rgba(231, 150, 130, 0.35); color: #f3b5a7; }
+.status-offline .status-dot { background: #e98a72; box-shadow: none; }
+.status-checking .status-dot { background: #c9d3d6; box-shadow: none; }

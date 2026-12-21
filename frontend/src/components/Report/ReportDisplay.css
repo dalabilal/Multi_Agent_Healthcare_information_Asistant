@@ -9,7 +9,7 @@
   gap: 12px;
   padding: 25px;
   color: var(--teal-dark);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -21,7 +21,7 @@
   border-radius: 9px;
   background: #fff0ed;
   color: #b44e45;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .report-content {
@@ -41,7 +41,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -68,7 +68,7 @@
   background: var(--teal-dark);
   color: #fff;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   cursor: pointer;
   transition: background 0.2s ease, opacity 0.2s ease;
@@ -107,20 +107,20 @@
 .report-block-title h4 {
   color: var(--navy);
   font-family: 'Manrope', sans-serif;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
 }
 
 .summary-text {
   color: var(--text);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.8;
   margin-bottom: 13px;
 }
 
 .report-detail {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -150,7 +150,7 @@
 .result-card-heading strong,
 .result-card > strong {
   color: var(--navy);
-  font-size: 12px;
+  font-size: 13px;
   overflow-wrap: anywhere;
 }
 
@@ -163,7 +163,7 @@
   border-radius: 20px;
   background: #edf3f0;
   color: var(--text);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   text-transform: capitalize;
 }
@@ -202,12 +202,12 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .score-label strong {
   color: var(--teal-dark);
-  font-size: 11px;
+  font-size: 12px;
   flex-shrink: 0;
 }
 
@@ -231,7 +231,7 @@
   border-radius: 8px;
   background: #fff8eb;
   color: #8e713c;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.7;
 }
 
@@ -244,7 +244,7 @@
 
 .finding-group > strong {
   color: var(--navy);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .finding-group > span {
@@ -252,7 +252,7 @@
   border-radius: 7px;
   background: #f1f7f3;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -265,7 +265,7 @@
   border-radius: 8px;
   background: #fff5e5;
   color: #986b28;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .interaction-status {
@@ -279,7 +279,7 @@
   border-radius: 8px;
   background: #f5f8f5;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
 }
 
@@ -307,13 +307,13 @@
 
 .agent-detail-row strong {
   color: var(--navy);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .agent-detail-row p {
   margin-top: 5px;
   color: var(--danger);
-  font-size: 10px;
+  font-size: 10.5px;
   overflow-wrap: anywhere;
 }
 
@@ -336,7 +336,7 @@
 .report-warning > p {
   margin-top: 9px;
   color: #806f50;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
 }
 
@@ -392,7 +392,7 @@
 .evidence-status {
   padding: 6px 11px;
   border-radius: 20px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -417,7 +417,7 @@
   gap: 7px;
   margin-bottom: 7px;
   color: var(--navy);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -425,7 +425,7 @@
 
 .evidence-claim p {
   color: var(--text);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   line-height: 1.8;
   overflow-wrap: anywhere;
@@ -433,7 +433,7 @@
 
 .evidence-explanation p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.7;
   overflow-wrap: anywhere;
 }
@@ -463,7 +463,7 @@
   border-radius: 5px;
   background: #e1eee7;
   color: var(--teal-dark);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
 }
 
@@ -471,7 +471,7 @@
   padding-left: 11px;
   border-left: 3px solid #82b9a7;
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.8;
   overflow-wrap: anywhere;
 }
@@ -479,7 +479,7 @@
 .evidence-source-id {
   margin-top: 9px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 9.5px;
   overflow-wrap: anywhere;
 }
 
@@ -490,7 +490,7 @@
 
   .report-meta {
     align-items: stretch;
-    font-size: 10px;
+    font-size: 10.5px;
   }
 
   .download-pdf-button {

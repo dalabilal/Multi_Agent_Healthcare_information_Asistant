@@ -1,5 +1,6 @@
 
 import json
+import logging
 import re
 import sqlite3
 from functools import lru_cache
@@ -45,24 +46,46 @@ def _matches_name(text: str, name: str) -> bool:
     )
 
 
-@lru_cache(maxsize=1)
+_BUILD_TRIED = False
+
+
+def ensure_database() -> bool:
+    """Build the SQLite database from the raw Kaggle CSVs once, if needed."""
+    global _BUILD_TRIED
+    if DATABASE_FILE.exists():
+        return True
+    raw_dir = DATABASE_FILE.parent.parent / "raw"
+    if _BUILD_TRIED or not raw_dir.is_dir():
+        return False
+    _BUILD_TRIED = True
+    try:
+        from app.drugs.dataset_builder import build_database
+
+        build_database(raw_dir, DATABASE_FILE)
+        _load_database_drugs.cache_clear()
+        return True
+    except Exception:  # missing/unsupported CSVs: stay on the curated list
+        logging.getLogger(__name__).exception("Could not build the drug interaction database")
+        return False
+
+
+@lru_cache(maxsize=4)
+def _drugs_from_file(path: str, mtime: float) -> list[dict[str, Any]]:
+    with sqlite3.connect(path) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            "SELECT drugbank_id, name FROM drugs ORDER BY LENGTH(name) DESC").fetchall()
+    return [dict(row) for row in rows]
+
+
 def _load_database_drugs() -> list[dict[str, Any]]:
     """Load drug names and DrugBank IDs from the SQLite database."""
-    if not DATABASE_FILE.exists():
+    if not ensure_database():
         return []
+    return _drugs_from_file(str(DATABASE_FILE), DATABASE_FILE.stat().st_mtime)
 
-    with sqlite3.connect(DATABASE_FILE) as connection:
-        connection.row_factory = sqlite3.Row
 
-        rows = connection.execute(
-            """
-            SELECT drugbank_id, name
-            FROM drugs
-            ORDER BY LENGTH(name) DESC
-            """
-        ).fetchall()
-
-    return [dict(row) for row in rows]
+_load_database_drugs.cache_clear = _drugs_from_file.cache_clear  # type: ignore[attr-defined]
 
 
 def normalize_drug(text: str) -> dict[str, Any] | None:
@@ -123,7 +146,7 @@ def find_interactions(
             results.append(interaction)
 
     # Retrieve all matching SQLite records.
-    if DATABASE_FILE.exists():
+    if ensure_database():
         with sqlite3.connect(DATABASE_FILE) as connection:
             connection.row_factory = sqlite3.Row
 
@@ -147,10 +170,12 @@ def find_interactions(
                     "drug_a": row["drug_a"].casefold(),
                     "drug_b": row["drug_b"].casefold(),
                     "severity": None,
-                    "description": (
-                        f"Mechanism: {row['mechanism']}. "
-                        f"Action: {row['action']}."
-                    ),
+                    "description": " ".join(
+                        part for part in (
+                            f"Mechanism: {row['mechanism']}." if row["mechanism"] else "",
+                            f"Action: {row['action']}." if row["action"] else "",
+                        ) if part
+                    ) or "An interaction is recorded for this pair in the dataset.",
                     "mechanism": row["mechanism"],
                     "action": row["action"],
                     "source_name": "Kaggle DrugBank interaction dataset",

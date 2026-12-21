@@ -1,0 +1,42 @@
+{
+  "_comment": "Vocabulary used ONLY to recognise medication names in text and map brand names to active ingredients. It contains no clinical claims; interaction facts come exclusively from the interaction datasets.",
+  "ingredients": [
+    "acetaminophen", "paracetamol", "albuterol", "salbutamol", "allopurinol", "alprazolam", "amiodarone",
+    "amitriptyline", "amlodipine", "amoxicillin", "apixaban", "aspirin", "atenolol", "atorvastatin",
+    "azithromycin", "bisoprolol", "bivalirudin", "budesonide", "bupropion", "candesartan", "captopril",
+    "carbamazepine", "carvedilol", "celecoxib", "cephalexin", "cetirizine", "chlorthalidone", "ciprofloxacin",
+    "citalopram", "clarithromycin", "clopidogrel", "codeine", "colchicine", "dabigatran", "dapagliflozin",
+    "dexamethasone", "diazepam", "diclofenac", "digoxin", "diltiazem", "doxycycline", "duloxetine",
+    "empagliflozin", "enalapril", "enoxaparin", "escitalopram", "esomeprazole", "famotidine", "finasteride",
+    "fluconazole", "fluoxetine", "furosemide", "gabapentin", "gliclazide", "glimepiride", "glipizide",
+    "heparin", "hydrochlorothiazide", "hydroxychloroquine", "ibuprofen", "insulin", "irbesartan",
+    "isosorbide mononitrate", "lamotrigine", "lansoprazole", "levetiracetam", "levothyroxine", "lisinopril",
+    "lithium", "loratadine", "lorazepam", "losartan", "metformin", "methotrexate", "metoprolol",
+    "metronidazole", "montelukast", "morphine", "naproxen", "nifedipine", "nitroglycerin", "olanzapine",
+    "omeprazole", "oxycodone", "pantoprazole", "paroxetine", "phenytoin", "pravastatin", "prednisolone",
+    "prednisone", "pregabalin", "propranolol", "quetiapine", "ramipril", "risperidone", "rivaroxaban",
+    "rosuvastatin", "sertraline", "sildenafil", "simvastatin", "sitagliptin", "spironolactone",
+    "sulfamethoxazole", "tamsulosin", "telmisartan", "tramadol", "trimethoprim", "valproic acid",
+    "valsartan", "venlafaxine", "verapamil", "warfarin", "zolpidem"
+  ],
+  "brands": {
+    "advil": "ibuprofen", "motrin": "ibuprofen", "aleve": "naproxen", "tylenol": "acetaminophen",
+    "coumadin": "warfarin", "jantoven": "warfarin", "lipitor": "atorvastatin", "zocor": "simvastatin",
+    "crestor": "rosuvastatin", "glucophage": "metformin", "cozaar": "losartan", "diovan": "valsartan",
+    "norvasc": "amlodipine", "zestril": "lisinopril", "prinivil": "lisinopril", "lasix": "furosemide",
+    "plavix": "clopidogrel", "eliquis": "apixaban", "xarelto": "rivaroxaban", "synthroid": "levothyroxine",
+    "levoxyl": "levothyroxine", "prilosec": "omeprazole", "nexium": "esomeprazole", "zoloft": "sertraline",
+    "prozac": "fluoxetine", "lexapro": "escitalopram", "celexa": "citalopram", "neurontin": "gabapentin",
+    "ventolin": "albuterol", "proair": "albuterol", "lopressor": "metoprolol", "toprol": "metoprolol",
+    "tenormin": "atenolol", "coreg": "carvedilol", "deltasone": "prednisone", "zithromax": "azithromycin",
+    "amoxil": "amoxicillin", "cipro": "ciprofloxacin", "flagyl": "metronidazole", "januvia": "sitagliptin",
+    "jardiance": "empagliflozin", "aldactone": "spironolactone", "zyloprim": "allopurinol",
+    "pepcid": "famotidine", "zyrtec": "cetirizine", "claritin": "loratadine", "singulair": "montelukast",
+    "xanax": "alprazolam", "ativan": "lorazepam", "valium": "diazepam", "ambien": "zolpidem",
+    "cymbalta": "duloxetine", "wellbutrin": "bupropion", "seroquel": "quetiapine", "risperdal": "risperidone",
+    "lamictal": "lamotrigine", "keppra": "levetiracetam", "tegretol": "carbamazepine", "dilantin": "phenytoin",
+    "lanoxin": "digoxin", "cordarone": "amiodarone", "lovenox": "enoxaparin", "ultram": "tramadol",
+    "celebrex": "celecoxib", "flomax": "tamsulosin", "viagra": "sildenafil", "imdur": "isosorbide mononitrate",
+    "asa": "aspirin", "acetylsalicylic acid": "aspirin"
+  }
+}

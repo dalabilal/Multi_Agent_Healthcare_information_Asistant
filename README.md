@@ -63,30 +63,7 @@ The X-ray and Document agents run in parallel. All agents share one workflow sta
 | Evidence         | Verifies each claim against its cited source                                  |
 | Report           | Builds the final report (optional LLM summary that may not add facts)         |
 
-<<<<<<< HEAD
-### Access from another device (Tailscale)
-1. Install [Tailscale](https://tailscale.com/download) on both machines and share the server machine.
-2. On the server, add the UI address to `.env`:
-   `CORS_ORIGINS=["http://localhost:3000","http://<tailscale-ip>:3000"]`
-3. Start the API on all interfaces:
-   `uvicorn app.main:app --host 0.0.0.0 --port 8000` (Docker already does this).
-4. Start the UI pointing at the server:
-   `REACT_APP_API_URL=http://<tailscale-ip>:8000 npm start`
-   (PowerShell: `$env:REACT_APP_API_URL="http://<tailscale-ip>:8000"; npm start`)
-5. From the other device, open `http://<tailscale-ip>:3000`.
-
-The app has no login, so share it only through a private network like Tailscale, never through a public link.
-
-### Data you must provide (not in the repository)
-- **Drug interaction database** (Kaggle DrugBank interaction dataset): put the CSV files in
-  `data/drug_interactions/raw/`. The app builds `data/drug_interactions/processed/drug_interactions.db` automatically on
-  first use (or run `python scripts/build_drug_database.py`). Column names are auto-detected; only the interaction file
-  (two drug-name columns) is required. Without it only the small curated list is available and most pairs are
-  honestly reported as `not_evaluated`.
-- **Knowledge base index** (legacy RAG module only): `python scripts/build_knowledge_base.py`.
-=======
 ---
->>>>>>> a29861eca8605d10ee286e4d9ceec704d39cd62b
 
 ## Tech stack
 
@@ -177,6 +154,20 @@ docker compose up -d --build
 Data is kept in the `app-data` volume. After changing the code, rebuild with `--build`.
 Never use `docker compose down -v`: it deletes the volumes and all saved patients.
 
+### Access from another device (Tailscale)
+1. Install [Tailscale](https://tailscale.com/download) on both machines and share the server machine.
+2. On the server, add the UI address to `.env`:
+   `CORS_ORIGINS=["http://localhost:3000","http://<tailscale-ip>:3000"]`
+3. Start the API on all interfaces:
+   `uvicorn app.main:app --host 0.0.0.0 --port 8000` (Docker already does this).
+4. Start the UI pointing at the server:
+   `REACT_APP_API_URL=http://<tailscale-ip>:8000 npm start`
+   (PowerShell: `$env:REACT_APP_API_URL="http://<tailscale-ip>:8000"; npm start`)
+5. From the other device, open `http://<tailscale-ip>:3000`.
+
+On Windows, allow ports `8000` and `3000` for Tailscale addresses (`100.64.0.0/10`) in the firewall.
+The app has no login, so share it only through a private network like Tailscale, never through a public link.
+
 ---
 
 ## Configuration
@@ -240,5 +231,5 @@ Tests use synthetic data only (a generated drug database and X-ray image). They 
 
 ## Team
 
-- _Name_: Maymona Khanfar
-- _Name_: Dalah Al-Hashlamon
+- **Maymona Khanfar**
+- **Dalah Al-Hashlamon**

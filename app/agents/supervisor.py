@@ -18,13 +18,10 @@ AGENT_INPUTS: dict[str, tuple[Callable[[WorkflowState], bool], str]] = {
         or bool(state.get("document_paths")),
         "No patient profile or medical documents provided.",
     ),
-    "medical_knowledge_agent": (
-        lambda state: bool(state.get("question")),
-        "No question provided.",
-    ),
     "drug_interaction_agent": (
-        lambda state: bool(state.get("medications")),
-        "No medication list provided.",
+        lambda state: bool(state.get("medications"))
+        or bool(state.get("document_paths")),
+        "No medication list or medical documents provided.",
     ),
 }
 

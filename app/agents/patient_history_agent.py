@@ -32,6 +32,7 @@ def run_patient_history_agent(
     patient_profile: dict[str, Any] | None,
     documents: list[dict[str, Any]] | None = None,
     patient_id: str | None = None,
+    acknowledged_document_ids: set[str] | None = None,
 ) -> AgentOutput:
     """Merge documents only when they can be safely associated with a patient."""
 
@@ -112,7 +113,10 @@ def run_patient_history_agent(
             if active_patient_id.lower() == "unknown":
                 merged.patient_id = extracted_id_value
 
-            elif active_patient_id.lower() != extracted_id_value.lower():
+            elif (
+                active_patient_id.lower() != extracted_id_value.lower()
+                and document_id not in (acknowledged_document_ids or set())
+            ):
                 uncertain_items.append(
                     {
                         "field": "patient_id",

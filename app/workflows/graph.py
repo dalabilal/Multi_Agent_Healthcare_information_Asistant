@@ -2,13 +2,13 @@
 from langgraph.graph import StateGraph, START, END
 
 from app.agents.document_agent import run_document_agent
+from app.services.run_progress import record_agent
 from app.workflows.state import WorkflowState
 from shared.schemas import AgentOutput, AgentStatus
 
 from app.workflows.nodes import (
     drug_interaction_agent_node,
     evidence_agent_node,
-    medical_knowledge_agent_node,
     patient_history_agent_node,
     route_after_supervisor,
     supervisor_node,
@@ -34,6 +34,10 @@ def document_agent_node(state: WorkflowState) -> dict:
 
     # Run the Document Agent
     output = run_document_agent(document_paths)
+    record_agent(
+        state.get("run_id"), "document_agent", output.status.value,
+        output.execution_time_seconds, output.error,
+    )
 
     if output.status == AgentStatus.FAILED:
         return {
@@ -54,7 +58,6 @@ def build_workflow():
         "xray_agent": xray_agent_node,
         "document_agent": document_agent_node,
         "patient_history_agent": patient_history_agent_node,
-        "medical_knowledge_agent": medical_knowledge_agent_node,
         "drug_interaction_agent": drug_interaction_agent_node,
     }
 
@@ -74,8 +77,9 @@ def build_workflow():
             workflow.add_edge(name, "evidence_agent")
     workflow.add_edge("evidence_agent", END)
 
-    # Patient history merges the profile with the extracted document data.
+    # Patient history and drug interactions both use the extracted documents.
     workflow.add_edge("document_agent", "patient_history_agent")
+    workflow.add_edge("document_agent", "drug_interaction_agent")
 
     return workflow.compile()
 

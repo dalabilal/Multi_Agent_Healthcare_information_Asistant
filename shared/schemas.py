@@ -47,6 +47,45 @@ class XRayLabelScore(SchemaBase):
     score: float = Field(ge=0.0, le=1.0)
 
 
+class PipelineStage(SchemaBase):
+    """One real step of the X-ray pipeline and how it actually ended.
+
+    ``status`` is one of: completed, failed, skipped. A stage is never
+    reported as completed unless the code for it actually ran.
+    """
+
+    key: str
+    title: str
+    status: str
+    duration_seconds: float | None = Field(default=None, ge=0.0)
+    message: str | None = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class XRayArtifact(SchemaBase):
+    """A stored image produced during analysis (served by the API)."""
+
+    kind: str  # original | heatmap | overlay
+    name: str  # file name inside the run's artifact folder
+    width: int | None = None
+    height: int | None = None
+
+
+class XRayExplainability(SchemaBase):
+    """Grad-CAM output for one target label."""
+
+    method: str = "Grad-CAM"
+    target_layer: str | None = None
+    target_label: str | None = None
+    status: str = "completed"
+    message: str | None = None
+    artifacts: list[XRayArtifact] = Field(default_factory=list)
+    note: str = (
+        "Highlighted regions influenced the model's score for the target "
+        "label. They do not independently identify or confirm a disease."
+    )
+
+
 class XRayResult(SchemaBase):
     """Raw model output for an X-ray; it is not a clinical diagnosis."""
 
@@ -57,6 +96,12 @@ class XRayResult(SchemaBase):
     predicted_label: str | None = None
     status: AgentStatus = AgentStatus.COMPLETED
     limitations: list[str] = Field(default_factory=list)
+    # Added for the visible explainability pipeline (all optional so older
+    # stored reports still validate).
+    file_id: str | None = None
+    filename: str | None = None
+    pipeline: list[PipelineStage] = Field(default_factory=list)
+    explainability: XRayExplainability | None = None
 
 
 class PageContent(SchemaBase):
@@ -71,6 +116,16 @@ class ExtractedField(SchemaBase):
     source_page: int = Field(ge=1)
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     is_uncertain: bool = False
+    # Provenance and structure (optional; filled by the extractor).
+    excerpt: str | None = None
+    normalized: str | None = None  # e.g. active ingredient
+    brand: str | None = None
+    dose: str | None = None
+    frequency: str | None = None
+    route: str | None = None
+    status: str | None = None  # medications: active | discontinued
+    verification_status: str = "not_independently_verified"
+    extraction_method: str = "rule_based"
 
 
 class LabResult(SchemaBase):
@@ -79,6 +134,13 @@ class LabResult(SchemaBase):
     unit: str | None = None
     reference_range: str | None = None
     source_page: int | None = Field(default=None, ge=1)
+    # Set only when the document itself states a reference range.
+    flag: str | None = None  # low | high | normal
+    excerpt: str | None = None
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    is_uncertain: bool = False
+    verification_status: str = "not_independently_verified"
+    observed_date: str | None = None
 
 
 class DocumentResult(SchemaBase):
@@ -92,6 +154,19 @@ class DocumentResult(SchemaBase):
     lab_values: list[LabResult] = Field(default_factory=list)
     uncertain_fields: list[str] = Field(default_factory=list)
     status: AgentStatus = AgentStatus.COMPLETED
+    # Added by the improved extraction pipeline (all optional).
+    patient_name: ExtractedField | None = None
+    patient_age: ExtractedField | None = None
+    patient_sex: ExtractedField | None = None
+    allergies: list[ExtractedField] = Field(default_factory=list)
+    medical_history: list[ExtractedField] = Field(default_factory=list)
+    findings: list[ExtractedField] = Field(default_factory=list)
+    exam_dates: list[ExtractedField] = Field(default_factory=list)
+    exam_date: str | None = None  # ISO date chosen as the document date
+    ignored_items: list[str] = Field(default_factory=list)
+    ocr_used: bool = False
+    ocr_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    page_count: int | None = None
 
 
 class PatientProfile(SchemaBase):
@@ -115,14 +190,28 @@ class EvidenceItem(SchemaBase):
     is_supported: bool = False
 
 
+class EvaluationStatus(str, Enum):
+    """Explicit result of evaluating one medication pair."""
+
+    INTERACTION_FOUND = "interaction_found"
+    NO_INTERACTION_FOUND = "no_interaction_found"
+    NOT_EVALUATED = "not_evaluated"
+
+
 class DrugInteraction(SchemaBase):
     drug_a: str
     drug_b: str
+    # True only when a record exists. Never False: a missing record does not
+    # prove that a combination is safe.
     interaction_found: bool | None = None
     severity: str | None = None
     description: str | None = None
     sources: list[SourceReference] = Field(default_factory=list)
     evaluation_status: str = "not_evaluated"
+    drug_a_input: str | None = None
+    drug_b_input: str | None = None
+    reason: str | None = None
+    dataset: str | None = None
 
 
 class AgentOutput(SchemaBase):
@@ -136,11 +225,38 @@ class AgentOutput(SchemaBase):
     execution_time_seconds: float | None = Field(default=None, ge=0.0)
 
 
+class ReportInputFile(SchemaBase):
+    file_id: str
+    filename: str
+    kind: str
+    identity_status: str | None = None
+    uploaded_at: str | None = None
+
+
+class ChangeRecord(SchemaBase):
+    """A detected difference with the patient's earlier information."""
+
+    change_id: str | None = None
+    category: str
+    change_type: str
+    subject: str
+    message: str
+    previous: dict[str, Any] | None = None
+    current: dict[str, Any] | None = None
+    status: str = "pending"
+    file_id: str | None = None
+
+
 class FinalReport(SchemaBase):
     """Structured final report assembled from agent outputs."""
 
     report_id: str
     patient_id: str | None = None
+    run_id: str | None = None
+    patient_profile: PatientProfile | None = None
+    input_files: list[ReportInputFile] = Field(default_factory=list)
+    changes: list[ChangeRecord] = Field(default_factory=list)
+    alerts: list[str] = Field(default_factory=list)
     generated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )

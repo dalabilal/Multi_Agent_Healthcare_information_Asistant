@@ -5,8 +5,8 @@ pydantic-settings
 langgraph
 langchain-openrouter
 httpx
+redis
 python-multipart
-redis>=5,<7
 
 # RAG
 langchain-core

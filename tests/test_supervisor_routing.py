@@ -12,7 +12,6 @@ ALL_AGENTS = {
     "xray_agent",
     "document_agent",
     "patient_history_agent",
-    "medical_knowledge_agent",
     "drug_interaction_agent",
 }
 
@@ -21,7 +20,7 @@ ALL_AGENTS = {
 def fake_agents(monkeypatch):
     """Replace the X-ray and document agents so no model or PDF is needed."""
 
-    def fake_xray(image_path):
+    def fake_xray(image_path, **kw):
         return AgentOutput(agent_name="xray_agent", status=AgentStatus.COMPLETED)
 
     def fake_document(paths):
@@ -42,7 +41,6 @@ def test_complete_input_runs_every_agent(fake_agents):
         xray_image_path="xray.png",
         document_paths=["report.pdf"],
         medications=["aspirin", "warfarin"],
-        question="Is this safe?",
     )
 
     result = graph.app_workflow.invoke(state)
@@ -83,7 +81,7 @@ def test_no_input_skips_every_agent(fake_agents):
 def test_xray_failure_is_recorded_and_other_agents_still_run(
     monkeypatch, fake_agents
 ):
-    def failing_xray(image_path):
+    def failing_xray(image_path, **kw):
         return AgentOutput(
             agent_name="xray_agent",
             status=AgentStatus.FAILED,

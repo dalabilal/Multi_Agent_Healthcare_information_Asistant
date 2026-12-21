@@ -21,7 +21,11 @@ class WorkflowState(TypedDict, total=False):
     xray_image_path: str | None
     document_paths: list[str]
     medications: list[str]
-    question: str | None
+    question: str | None  
+    artifact_dir: str | None
+    xray_file_id: str | None
+    xray_filename: str | None
+    acknowledged_document_ids: list[str]
 
     # Per-agent results, keyed by agent name
     agent_results: Annotated[dict[str, AgentOutput], merge_results]
@@ -40,6 +44,10 @@ def initial_state(
     document_paths: list[str] | None = None,
     medications: list[str] | None = None,
     question: str | None = None,
+    artifact_dir: str | None = None,
+    xray_file_id: str | None = None,
+    xray_filename: str | None = None,
+    acknowledged_document_ids: list[str] | None = None,
 ) -> WorkflowState:
     """Build a fresh state with empty tracking fields."""
     return WorkflowState(
@@ -50,6 +58,10 @@ def initial_state(
         document_paths=document_paths or [],
         medications=medications or [],
         question=question,
+        artifact_dir=artifact_dir,
+        xray_file_id=xray_file_id,
+        xray_filename=xray_filename,
+        acknowledged_document_ids=acknowledged_document_ids or [],
         agent_results={},
         completed_agents=[],
         skipped_agents=[],

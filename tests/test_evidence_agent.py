@@ -223,7 +223,7 @@ def workflow_stubs(monkeypatch):
     monkeypatch.setitem(
         sys.modules,
         "app.agents.xray_agent",
-        types.SimpleNamespace(run_xray_agent=lambda path: None),
+        types.SimpleNamespace(run_xray_agent=lambda path, **kw: None),
     )
 
 

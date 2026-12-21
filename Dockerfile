@@ -5,7 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # Tesseract is used for OCR of scanned PDFs.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ara \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

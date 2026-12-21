@@ -32,7 +32,6 @@ ALL_AGENTS = {
     "xray_agent",
     "document_agent",
     "patient_history_agent",
-    "medical_knowledge_agent",
     "drug_interaction_agent",
     "evidence_agent",
 }
@@ -40,7 +39,7 @@ MEDICATIONS = ["Warfarin", "Aspirin 100 mg"]
 QUESTION = "What is pneumonia?"
 
 
-def xray_ok(path):
+def xray_ok(path, **kw):
     return AgentOutput(
         agent_name="xray_agent",
         status=AgentStatus.COMPLETED,
@@ -65,9 +64,6 @@ def use_xray_agent(monkeypatch, function):
 def client(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
     monkeypatch.setattr(settings, "upload_dir", str(tmp_path / "uploads"))
-    monkeypatch.setattr(
-        retriever, "retrieve_passages", lambda query, k=3: [PASSAGE]
-    )
     use_xray_agent(monkeypatch, xray_ok)
 
     with TestClient(app) as test_client:
@@ -111,7 +107,6 @@ def test_complete_input_runs_every_agent(client):
         xray_id=xray_id,
         document_ids=[pdf_id],
         medications=MEDICATIONS,
-        question=QUESTION,
     )
 
     assert status["status"] == "completed"
@@ -132,7 +127,7 @@ def test_no_xray_skips_the_xray_agent(client):
     pdf_id = save_upload(make_pdf_bytes(), ".pdf")
 
     status, report = analyze(
-        client, document_ids=[pdf_id], medications=MEDICATIONS, question=QUESTION
+        client, document_ids=[pdf_id], medications=MEDICATIONS
     )
 
     assert "xray_agent" in status["skipped_agents"]
@@ -144,7 +139,7 @@ def test_no_pdf_skips_the_document_agent(client):
     xray_id = save_upload(b"fake image", ".png")
 
     status, report = analyze(
-        client, xray_id=xray_id, medications=MEDICATIONS, question=QUESTION
+        client, xray_id=xray_id, medications=MEDICATIONS
     )
 
     assert "document_agent" in status["skipped_agents"]
@@ -153,7 +148,8 @@ def test_no_pdf_skips_the_document_agent(client):
 
 
 def test_no_medications_marks_interaction_checking_not_evaluated(client):
-    status, report = analyze(client, question=QUESTION)
+    xray_id = save_upload(b"fake image", ".png")
+    status, report = analyze(client, xray_id=xray_id)
 
     drug_status = agent_status(report, "drug_interaction_agent")
     assert "drug_interaction_agent" in status["skipped_agents"]
@@ -208,18 +204,23 @@ def test_analysis_rejects_unknown_or_wrong_type_file_ids(client):
 # ---------- no RAG evidence ----------
 
 
-def test_no_rag_evidence_does_not_invent_citations(client, monkeypatch):
-    monkeypatch.setattr(retriever, "retrieve_passages", lambda query, k=3: [])
-
-    status, report = analyze(client, question=QUESTION)
-    chat = client.post("/chat", json={"question": QUESTION}).json()
+def test_report_has_no_unsupported_medical_knowledge_evidence(client, monkeypatch):
+    """The generic knowledge agent was replaced by patient-scoped chat."""
+    status, report = analyze(client, medications=MEDICATIONS)
 
     assert status["status"] == "completed"
-    assert "medical_knowledge_agent" in status["completed_agents"]
-    assert report["medical_evidence"] == []
-    assert chat["passages"] == []
-    assert chat["sources"] == []
-    assert "No supporting passage" in chat["note"]
+    assert "medical_knowledge_agent" not in status["completed_agents"]
+    assert "medical_knowledge_agent" not in status["skipped_agents"]
+    assert all(
+        "medical_knowledge" not in str(item.get("sources", []))
+        for item in report["medical_evidence"]
+    )
+
+
+def test_chat_requires_a_patient(client):
+    response = client.post("/chat", json={"question": "What is pneumonia?"})
+
+    assert response.status_code == 422
 
 
 # ---------- agent failure ----------
@@ -228,17 +229,12 @@ def test_no_rag_evidence_does_not_invent_citations(client, monkeypatch):
 def test_agent_failures_give_a_safe_partial_report(client, monkeypatch):
     use_xray_agent(
         monkeypatch,
-        lambda path: AgentOutput(
+        lambda path, **kw: AgentOutput(
             agent_name="xray_agent",
             status=AgentStatus.FAILED,
             error="invalid image",
         ),
     )
-
-    def broken_retrieval(query, k=3):
-        raise RuntimeError("vector store down")
-
-    monkeypatch.setattr(retriever, "retrieve_passages", broken_retrieval)
 
     xray_id = save_upload(b"fake image", ".png")
     corrupt_pdf_id = save_upload(b"%PDF-1.4 corrupt", ".pdf")
@@ -248,15 +244,13 @@ def test_agent_failures_give_a_safe_partial_report(client, monkeypatch):
         xray_id=xray_id,
         document_ids=[corrupt_pdf_id],
         medications=MEDICATIONS,
-        question=QUESTION,
     )
 
     assert status["status"] == "completed"
     assert set(status["failed_agents"]) == {
         "xray_agent",
         "document_agent",
-        "medical_knowledge_agent",
-    }
+        }
     # The agents that did not fail still contribute to the report.
     assert report["drug_interactions"][0]["interaction_found"] is True
     assert report["disclaimer"]

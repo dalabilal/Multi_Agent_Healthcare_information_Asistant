@@ -94,7 +94,7 @@ def client(tmp_path, monkeypatch):
         sys.modules,
         "app.agents.xray_agent",
         types.SimpleNamespace(
-            run_xray_agent=lambda path: AgentOutput(
+            run_xray_agent=lambda path, **kw: AgentOutput(
                 agent_name="xray_agent",
                 status=AgentStatus.COMPLETED,
                 result=fake_xray_result(),
@@ -263,7 +263,7 @@ def test_agent_failure_gives_a_safe_partial_report_without_paths(
         sys.modules,
         "app.agents.xray_agent",
         types.SimpleNamespace(
-            run_xray_agent=lambda path: AgentOutput(
+            run_xray_agent=lambda path, **kw: AgentOutput(
                 agent_name="xray_agent",
                 status=AgentStatus.FAILED,
                 error=f"cannot read {path}",
@@ -320,126 +320,32 @@ def test_unknown_run_and_report_return_404(client):
     assert client.get("/reports/missing").status_code == 404
 
 
-# ---------- POST /chat ----------
+# ---------- POST /chat (patient-scoped Smart Medical Chat) ----------
 
 
-def test_chat_returns_verified_passages_with_sources(client):
-    response = client.post("/chat", json={"question": "What is pneumonia?"})
-
-    body = response.json()
-    assert response.status_code == 200
-    assert body["passages"][0]["source_id"] == "pneumonia"
-    assert body["sources"][0]["source_id"] == "pneumonia"
-    assert body["patient_summary"] is None
+def test_chat_requires_patient_id(client):
+    assert client.post("/chat", json={"question": "What is pneumonia?"}).status_code == 422
 
 
-def test_chat_includes_patient_context(client):
-    patient_id = create_patient(client)
-
-    response = client.post(
-        "/chat",
-        json={"question": "What is pneumonia?", "patient_id": patient_id},
-    )
-
-    assert patient_id in response.json()["patient_summary"]
-
-
-def test_chat_passes_latest_patient_report_to_medical_qa(client, monkeypatch):
-    from app.api.routes import chat as chat_route
-
-    patient_id = create_patient(client)
-
-    # Create two completed reports through the real analysis workflow.
-    first_run = start_run(
-        client,
-        patient_id=patient_id,
-        medications=["Aspirin"],
-    )
-    assert first_run.status_code == 202
-
-    second_run = start_run(
-        client,
-        patient_id=patient_id,
-        medications=["Warfarin"],
-    )
-    assert second_run.status_code == 202
-
-    second_status = client.get(
-        f"/analysis/{second_run.json()['run_id']}/status"
-    ).json()
-
-    latest_report_id = second_status["report_id"]
-
-    captured = {}
-
-    def fake_generate_medical_answer(
-        question,
-        passages,
-        patient_context=None,
-        report_context=None,
-    ):
-        captured["question"] = question
-        captured["passages"] = passages
-        captured["patient_context"] = patient_context
-        captured["report_context"] = report_context
-        return MedicalQAOutput(
-            answer="Test answer.",
-            information_sources=[
-                MedicalQAInformationSource.PATIENT_RECORD,
-                MedicalQAInformationSource.ANALYSIS_REPORT,
-            ],
-            cited_source_ids=[],
-            limitations=[],
-        )
-
-    monkeypatch.setattr(
-        chat_route,
-        "generate_medical_answer",
-         fake_generate_medical_answer,
-    )
-
-    response = client.post(
-        "/chat",
-        json={
-            "question": "What is pneumonia?",
-            "patient_id": patient_id,
-        },
-    )
-
-    assert response.status_code == 200
-    assert captured["question"] == "What is pneumonia?"
-    assert patient_id in captured["patient_context"]
-    assert latest_report_id in captured["report_context"]
-    assert captured["passages"]
-
-def test_chat_drops_passages_that_fail_verification(client, monkeypatch):
-    fake = PASSAGE.model_copy(update={"text": "Pneumonia is harmless."})
-    monkeypatch.setattr(retriever, "retrieve_passages", lambda q, k=3: [fake])
-
-    body = client.post("/chat", json={"question": "pneumonia?"}).json()
-
-    assert body["passages"] == []
-    assert body["sources"] == []
-    assert "No supporting passage" in body["note"]
-
-
-def test_chat_handles_errors(client, monkeypatch):
+def test_chat_unknown_patient_and_empty_question(client):
     assert client.post("/chat", json={"question": ""}).status_code == 422
     assert (
-        client.post(
-            "/chat", json={"question": "x", "patient_id": "pat_missing"}
-        ).status_code
+        client.post("/chat", json={"question": "x", "patient_id": "pat_missing"}).status_code
         == 404
     )
 
-    def broken(query, k=3):
-        raise RuntimeError("vector store down")
 
-    monkeypatch.setattr(retriever, "retrieve_passages", broken)
-    response = client.post("/chat", json={"question": "pneumonia?"})
+def test_chat_answers_from_patient_record_with_citation(client):
+    patient_id = create_patient(client)
 
-    assert response.status_code == 503
-    assert "vector store" not in response.text
+    body = client.post(
+        "/chat",
+        json={"question": "What medications is this patient taking?", "patient_id": patient_id},
+    ).json()
+
+    assert body["status"] == "answered"
+    assert "Aspirin" in body["answer"]
+    assert body["citations"][0]["type"] == "profile"
 
 
 # ---------- CORS ----------

@@ -29,7 +29,6 @@ class AnalysisRequest(SchemaBase):
             or self.xray_id
             or self.document_ids
             or self.medications
-            or self.question
         ):
             raise ValueError("Provide at least one input to analyze.")
         return self
@@ -38,6 +37,26 @@ class AnalysisRequest(SchemaBase):
 class AnalysisRunResponse(SchemaBase):
     run_id: str
     status: str
+
+
+class AgentStatusItem(SchemaBase):
+    agent_name: str
+    status: str
+    duration_seconds: float | None = None
+    detail: str | None = None
+    updated_at: str | None = None
+
+
+class RunInputFile(SchemaBase):
+    file_id: str
+    filename: str
+    kind: str
+
+
+class PatientAnalysisRequest(SchemaBase):
+    """Start an analysis for a patient. Files default to all of the patient's."""
+
+    file_ids: list[str] | None = None
 
 
 class RunStatusResponse(SchemaBase):
@@ -51,6 +70,9 @@ class RunStatusResponse(SchemaBase):
     error: str | None = None
     created_at: datetime
     updated_at: datetime
+    completed_at: datetime | None = None
+    input_files: list[RunInputFile] = Field(default_factory=list)
+    agents: list[AgentStatusItem] = Field(default_factory=list)
 
 
 class ChatRequest(SchemaBase):

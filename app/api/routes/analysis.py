@@ -1,11 +1,12 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, status
+from fastapi.responses import FileResponse
 
 from app.schemas.analysis import (
     AnalysisRequest,
     AnalysisRunResponse,
     RunStatusResponse,
 )
-from app.services import analysis_service
+from app.services import analysis_service, artifact_store
 from app.services.file_store import resolve_upload
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
@@ -52,7 +53,6 @@ def run_analysis(
         xray_path,
         document_paths,
         request.medications,
-        request.question,
     )
 
     return AnalysisRunResponse(run_id=run_id, status="pending")
@@ -66,3 +66,12 @@ def get_run_status(run_id: str) -> RunStatusResponse:
         raise HTTPException(status_code=404, detail="Run not found.")
 
     return RunStatusResponse(**run)
+
+
+@router.get("/{run_id}/artifacts/{name}")
+def get_artifact(run_id: str, name: str) -> FileResponse:
+    """Images produced by a run (X-ray original, Grad-CAM heatmap/overlay)."""
+    path = artifact_store.resolve_artifact(run_id, name)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Artifact not found.")
+    return FileResponse(path, media_type="image/png")

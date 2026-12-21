@@ -1,7 +1,7 @@
 
 import time
 
-from app.drugs.lookup import find_interaction
+from app.drugs.lookup import find_interactions
 from app.rag.document_loader import load_documents
 from shared.schemas import (
     AgentOutput,
@@ -70,22 +70,29 @@ def _drug_evidence(output: AgentOutput) -> list[EvidenceItem]:
             f"{interaction['drug_a']} and {interaction['drug_b']}: "
             f"{interaction['description']}"
         )
-        record = find_interaction(interaction["drug_a"], interaction["drug_b"])
+        records = find_interactions(interaction["drug_a"], interaction["drug_b"])
         cited = {source["source_id"] for source in interaction.get("sources", [])}
+        expected = " ".join(
+            dict.fromkeys(r["description"] for r in records if r.get("description"))
+        )
 
         if (
-            record is None
-            or record["id"] not in cited
-            or record["description"] != interaction["description"]
+            not records
+            or not {r["id"] for r in records} <= cited
+            or expected != interaction["description"]
         ):
             items.append(
                 _unsupported(claim, "No matching record in the interaction dataset.")
             )
         else:
+            severity = next((r["severity"] for r in records if r.get("severity")), None)
             items.append(
                 EvidenceItem(
                     claim=claim,
-                    explanation=f"Severity: {record['severity']}",
+                    explanation=(
+                        f"Severity: {severity}" if severity
+                        else "Severity not provided by the source record."
+                    ),
                     sources=[
                         SourceReference.model_validate(source)
                         for source in interaction["sources"]
